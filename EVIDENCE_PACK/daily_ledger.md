@@ -658,3 +658,144 @@ False-positive rate uses all ground-truth VALID cases as the denominator. A suit
 Unsupported and inconclusive cases are abstentions. A defect counts as proven only when Deno confirms its counterexample. Elapsed time includes worker startup.
 
 ~~~
+
+## Day 7 — General TypeScript and Mini-SSA
+
+- Branch `feat/day7-general-ts-mini-ssa`.
+- Added a bounded pure-TypeScript interpreter with branch-local bindings, object arguments and destructuring, switch fallthrough, membership checks, ternaries, and explicit return/throw state.
+- Added semantic business contracts for transfers, pricing, quota eligibility and order transitions. The verifier checks a satisfiable precondition, uses a spawned Z3 worker with a five-second limit, and confirms results in Deno.
+- Rejected side effects and unmodeled syntax by name where available. Generic reports do not generate patches. Existing bundled example patch behavior remains available through the legacy path.
+- Baseline validation coverage was 0/15. Day 7 supported 15/15, with 9 confirmed defects and 6 bounded valid cases. The observed false-positive rate was 0/6 (0.0%). Dev remained 3/3 confirmed.
+- `pytest -v` passed 93 tests, including 69 existing tests and 24 new Day 7 cases. One existing Starlette deprecation warning remains.
+- The symbolic model uses bounded exact arithmetic and equality classes for strings. It does not establish correctness for all JavaScript floating-point behavior.
+
+### pytest -v
+
+~~~text
+============================= test session starts =============================
+platform win32 -- Python 3.12.10, pytest-9.2.0, pluggy-1.7.0 -- C:\Users\Rohit\Downloads\ProofGuard\.venv\Scripts\python.exe
+cachedir: .pytest_cache
+rootdir: C:\Users\Rohit\Downloads\ProofGuard
+configfile: pytest.ini
+testpaths: tests
+plugins: anyio-4.17.0
+collecting ... collected 93 items
+
+tests/test_day1_spike.py::test_buggy_example_is_confirmed_and_patch_reverified PASSED [  1%]
+tests/test_day1_spike.py::test_safe_example_is_bounded_verified PASSED   [  2%]
+tests/test_day1_spike.py::test_unmodeled_loop_is_reported PASSED         [  3%]
+tests/test_day1_spike.py::test_tagged_json_round_trips_in_deno PASSED    [  4%]
+tests/test_day1_spike.py::test_stalled_worker_is_terminated PASSED       [  5%]
+tests/test_day2_domains_and_ir.py::test_order_counterexample_and_patch PASSED [  6%]
+tests/test_day2_domains_and_ir.py::test_safe_order_is_bounded_verified PASSED [  7%]
+tests/test_day2_domains_and_ir.py::test_early_return_overrides_later_branch PASSED [  8%]
+tests/test_day2_domains_and_ir.py::test_unlisted_state_is_not_ignored[] PASSED [  9%]
+tests/test_day2_domains_and_ir.py::test_unlisted_state_is_not_ignored[UNLISTED] PASSED [ 10%]
+tests/test_day2_domains_and_ir.py::test_unlisted_state_is_not_ignored[__PG_OTHER_STR__] PASSED [ 11%]
+tests/test_day2_domains_and_ir.py::test_order_loop_is_unmodeled PASSED   [ 12%]
+tests/test_day2_domains_and_ir.py::test_cli_on_development_examples[finance] PASSED [ 13%]
+tests/test_day2_domains_and_ir.py::test_cli_on_development_examples[order] PASSED [ 15%]
+tests/test_day2_domains_and_ir.py::test_cli_on_development_examples[quota] PASSED [ 16%]
+tests/test_day2_domains_and_ir.py::test_subscription_quota_boundaries[1-1-10-10-True] PASSED [ 17%]
+tests/test_day2_domains_and_ir.py::test_subscription_quota_boundaries[0-5-10-10-False] PASSED [ 18%]
+tests/test_day2_domains_and_ir.py::test_subscription_quota_boundaries[6-5-10-10-False] PASSED [ 19%]
+tests/test_day2_domains_and_ir.py::test_subscription_quota_boundaries[1-5-11-10-False] PASSED [ 20%]
+tests/test_day2_domains_and_ir.py::test_quota_counterexample_and_patch PASSED [ 21%]
+tests/test_day2_domains_and_ir.py::test_safe_quota_is_bounded_verified PASSED [ 22%]
+tests/test_day2_domains_and_ir.py::test_quota_other_string_is_distinct_from_literal PASSED [ 23%]
+tests/test_day3_api.py::test_health_and_presets PASSED                   [ 24%]
+tests/test_day3_api.py::test_verify_bundled_example[finance] PASSED      [ 25%]
+tests/test_day3_api.py::test_verify_bundled_example[subscription] PASSED [ 26%]
+tests/test_day3_api.py::test_verify_bundled_example[order] PASSED        [ 27%]
+tests/test_day3_api.py::test_repeat_request_uses_cache PASSED            [ 29%]
+tests/test_day3_api.py::test_stream_has_ordered_events_and_report PASSED [ 30%]
+tests/test_day3_api.py::test_oversized_utf8_payload_is_rejected PASSED   [ 31%]
+tests/test_day3_api.py::test_unsupported_requests_are_explicit PASSED    [ 32%]
+tests/test_day3_api.py::test_cached_stream_reports_cache_hit PASSED      [ 33%]
+tests/test_day3_api.py::test_supported_edited_examples[finance] PASSED   [ 34%]
+tests/test_day3_api.py::test_supported_edited_examples[subscription] PASSED [ 35%]
+tests/test_day3_api.py::test_supported_edited_examples[order] PASSED     [ 36%]
+tests/test_day3_api.py::test_unsupported_stream_completes_without_verification PASSED [ 37%]
+tests/test_day3_api.py::test_supported_edit_stream PASSED                [ 38%]
+tests/test_day5_mcp.py::test_mcp_initializes_and_lists_tools PASSED      [ 39%]
+tests/test_day5_mcp.py::test_mcp_health_and_presets PASSED               [ 40%]
+tests/test_day5_mcp.py::test_mcp_confirms_finance_and_returns_verified_patch PASSED [ 41%]
+tests/test_day5_mcp.py::test_mcp_verifies_fixed_and_rejects_unsupported PASSED [ 43%]
+tests/test_day5_mcp.py::test_mcp_enforces_utf8_payload_limit PASSED      [ 44%]
+tests/test_day5_mcp.py::test_mcp_stdout_contains_only_json_rpc PASSED    [ 45%]
+tests/test_day6_eval_harness.py::test_manifest_covers_both_suites PASSED [ 46%]
+tests/test_day6_eval_harness.py::test_development_defects_are_confirmed PASSED [ 47%]
+tests/test_day6_eval_harness.py::test_container_and_render_configuration PASSED [ 48%]
+tests/test_day6_eval_harness.py::test_false_positive_rate_uses_valid_cases_as_denominator PASSED [ 49%]
+tests/test_day7_general_ts.py::test_destructured_transfer_finds_confirmed_defect PASSED [ 50%]
+tests/test_day7_general_ts.py::test_switch_missing_terminal_guard PASSED [ 51%]
+tests/test_day7_general_ts.py::test_throw_is_a_rejection PASSED          [ 52%]
+tests/test_day7_general_ts.py::test_null_rejection_and_single_object_parameter PASSED [ 53%]
+tests/test_day7_general_ts.py::test_local_bindings_and_membership PASSED [ 54%]
+tests/test_day7_general_ts.py::test_set_membership_and_ternary PASSED    [ 55%]
+tests/test_day7_general_ts.py::test_switch_fallthrough_and_assignment PASSED [ 56%]
+tests/test_day7_general_ts.py::test_impure_construct_is_named[fetch('x')-fetch] PASSED [ 58%]
+tests/test_day7_general_ts.py::test_impure_construct_is_named[Date.now()-Date.now] PASSED [ 59%]
+tests/test_day7_general_ts.py::test_custom_api_and_stream_use_general_verifier PASSED [ 60%]
+tests/test_day7_general_ts.py::test_local_object_destructuring_with_aliases PASSED [ 61%]
+tests/test_day7_general_ts.py::test_usage_and_quota_bounds PASSED        [ 62%]
+tests/test_day7_general_ts.py::test_plan_eligibility_as_quota_rule PASSED [ 63%]
+tests/test_day7_general_ts.py::test_discount_bounds_and_calculation PASSED [ 64%]
+tests/test_day7_general_ts.py::test_rejected_language_constructs_are_named[export function f() { return new Date(); }-new Date] PASSED [ 65%]
+tests/test_day7_general_ts.py::test_rejected_language_constructs_are_named[export function f() { return Math.random(); }-Math.random] PASSED [ 66%]
+tests/test_day7_general_ts.py::test_rejected_language_constructs_are_named[export function f() { return process.env; }-process.env] PASSED [ 67%]
+tests/test_day7_general_ts.py::test_rejected_language_constructs_are_named[export function f() { return fs.readFile('x'); }-fs] PASSED [ 68%]
+tests/test_day7_general_ts.py::test_rejected_language_constructs_are_named[import { x } from './x.ts'; export function f() { return x; }-import] PASSED [ 69%]
+tests/test_day7_general_ts.py::test_rejected_language_constructs_are_named[export async function f() { return true; }-async] PASSED [ 70%]
+tests/test_day7_general_ts.py::test_rejected_language_constructs_are_named[export function f() { while (true) { break; } return false; }-while] PASSED [ 72%]
+tests/test_day7_general_ts.py::test_rejected_language_constructs_are_named[let state = 1; export function f() { return state; }-let] PASSED [ 73%]
+tests/test_day7_general_ts.py::test_uninitialized_local_reassignment PASSED [ 74%]
+tests/test_day7_general_ts.py::test_scalar_success_and_null_rejection PASSED [ 75%]
+tests/test_finance_ir.py::test_source_size_limit PASSED                  [ 76%]
+tests/test_finance_ir.py::test_tree_depth_limit PASSED                   [ 77%]
+tests/test_finance_ir.py::test_tree_node_limit PASSED                    [ 78%]
+tests/test_models.py::test_report_round_trip PASSED                      [ 79%]
+tests/test_models.py::test_proven_requires_confirmation PASSED           [ 80%]
+tests/test_models.py::test_confirmed_report_is_serializable PASSED       [ 81%]
+tests/test_models.py::test_unknown_is_distinct_from_verified PASSED      [ 82%]
+tests/test_models.py::test_metrics_reject_negative_values PASSED         [ 83%]
+tests/test_order_lifecycle.py::test_valid_transitions[CREATED-PAID] PASSED [ 84%]
+tests/test_order_lifecycle.py::test_valid_transitions[PAID-SHIPPED] PASSED [ 86%]
+tests/test_order_lifecycle.py::test_valid_transitions[SHIPPED-DELIVERED] PASSED [ 87%]
+tests/test_order_lifecycle.py::test_valid_transitions[CREATED-CANCELLED] PASSED [ 88%]
+tests/test_order_lifecycle.py::test_valid_transitions[PAID-CANCELLED] PASSED [ 89%]
+tests/test_order_lifecycle.py::test_valid_transitions[PAID-REFUNDED] PASSED [ 90%]
+tests/test_order_lifecycle.py::test_terminal_states_have_no_outgoing_transitions[CANCELLED] PASSED [ 91%]
+tests/test_order_lifecycle.py::test_terminal_states_have_no_outgoing_transitions[FAILED] PASSED [ 92%]
+tests/test_order_lifecycle.py::test_terminal_states_have_no_outgoing_transitions[REFUNDED] PASSED [ 93%]
+tests/test_order_lifecycle.py::test_terminal_states_have_no_outgoing_transitions[DELIVERED] PASSED [ 94%]
+tests/test_order_lifecycle.py::test_unknown_and_skipped_states_are_rejected PASSED [ 95%]
+tests/test_order_lifecycle.py::test_order_example_runs_in_deno PASSED    [ 96%]
+tests/test_subscription_quota.py::test_quota_and_expiration_boundaries PASSED [ 97%]
+tests/test_subscription_quota.py::test_unknown_tiers_are_ineligible[] PASSED [ 98%]
+tests/test_subscription_quota.py::test_unknown_tiers_are_ineligible[unknown] PASSED [100%]
+
+============================== warnings summary ===============================
+.venv\Lib\site-packages\fastapi\testclient.py:1
+  C:\Users\Rohit\Downloads\ProofGuard\.venv\Lib\site-packages\fastapi\testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+    from starlette.testclient import TestClient as TestClient  # noqa
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+======================= 93 passed, 1 warning in 49.70s ========================
+~~~
+
+### python benchmarks/run_eval.py
+
+~~~text
+# ProofGuard benchmark baseline
+
+| Suite | Cases | Valid cases | False positives | FP rate | Defects proven | Valid bounded | Unsupported / inconclusive | Errors | Avg ms |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| dev | 3 | 0 | 0 | 0.0% | 3 | 0 | 0 | 0 | 485.43 |
+| validation | 15 | 6 | 0 | 0.0% | 9 | 6 | 0 | 0 | 502.53 |
+| overall | 18 | 6 | 0 | 0.0% | 12 | 6 | 0 | 0 | 499.68 |
+
+False-positive rate uses all ground-truth VALID cases as the denominator. A suite with no VALID cases is displayed as 0.0% and provides no false-positive-rate evidence.
+
+Unsupported and inconclusive cases are abstentions. A defect counts as proven only when Deno confirms its counterexample. Elapsed time includes worker startup.
+~~~

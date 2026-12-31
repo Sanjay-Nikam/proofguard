@@ -143,26 +143,10 @@ def main() -> int:
         source = args.source.read_text(encoding="utf-8")
     except OSError as exc:
         parser.error(str(exc))
-    from .order_verifier import parse_order, verify_order
-    from .quota_verifier import parse_quota, verify_quota
+    from .verification_service import _load_presets, _load_variants, prepare_verification, run_verification
 
-    domain = args.domain
-    if domain is None:
-        for candidate, parse in (("subscription", parse_quota), ("order_state", parse_order)):
-            try:
-                parse(source)
-            except UnsupportedSyntax:
-                continue
-            domain = candidate
-            break
-        else:
-            domain = "finance"
-    if domain == "subscription":
-        result = verify_quota(source, args.source.name)
-    elif domain == "order_state":
-        result = verify_order(source, args.source.name)
-    else:
-        result = verify_finance(source, args.source.name)
+    prepared = prepare_verification(source, args.domain or "auto", _load_variants(_load_presets()))
+    result = prepared if isinstance(prepared, VerificationReport) else run_verification(prepared)
     print(result.model_dump_json(indent=2))
     return 0 if result.verdict in {Verdict.COUNTEREXAMPLE_PROVEN, Verdict.VERIFIED_BOUNDED} else 2
 

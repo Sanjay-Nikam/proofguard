@@ -9,29 +9,29 @@
       "valid_verified_bounded": 0,
       "honest_unsupported_or_inconclusive": 0,
       "evaluation_errors": 0,
-      "avg_elapsed_ms": 1742.93
+      "avg_elapsed_ms": 485.43
     },
     "validation": {
       "total_cases": 15,
       "valid_cases": 6,
       "false_positives": 0,
       "false_positive_rate": 0.0,
-      "defects_proven": 0,
-      "valid_verified_bounded": 0,
-      "honest_unsupported_or_inconclusive": 15,
+      "defects_proven": 9,
+      "valid_verified_bounded": 6,
+      "honest_unsupported_or_inconclusive": 0,
       "evaluation_errors": 0,
-      "avg_elapsed_ms": 431.39
+      "avg_elapsed_ms": 502.53
     },
     "overall": {
       "total_cases": 18,
       "valid_cases": 6,
       "false_positives": 0,
       "false_positive_rate": 0.0,
-      "defects_proven": 3,
-      "valid_verified_bounded": 0,
-      "honest_unsupported_or_inconclusive": 15,
+      "defects_proven": 12,
+      "valid_verified_bounded": 6,
+      "honest_unsupported_or_inconclusive": 0,
       "evaluation_errors": 0,
-      "avg_elapsed_ms": 649.98
+      "avg_elapsed_ms": 499.68
     }
   },
   "cases": [
@@ -43,9 +43,9 @@
       "expected_category": "DEFECTIVE",
       "verdict": "COUNTEREXAMPLE_PROVEN",
       "sandbox_confirmed": true,
-      "patch_verified": true,
-      "reason": null,
-      "elapsed_ms": 2882.06
+      "patch_verified": false,
+      "reason": "NO_NEGATIVE_TRANSFER",
+      "elapsed_ms": 491.87
     },
     {
       "id": "dev-subscription-01",
@@ -55,9 +55,9 @@
       "expected_category": "DEFECTIVE",
       "verdict": "COUNTEREXAMPLE_PROVEN",
       "sandbox_confirmed": true,
-      "patch_verified": true,
-      "reason": null,
-      "elapsed_ms": 1186.75
+      "patch_verified": false,
+      "reason": "QUOTA_ELIGIBILITY",
+      "elapsed_ms": 475.24
     },
     {
       "id": "dev-order-01",
@@ -67,9 +67,9 @@
       "expected_category": "DEFECTIVE",
       "verdict": "COUNTEREXAMPLE_PROVEN",
       "sandbox_confirmed": true,
-      "patch_verified": true,
-      "reason": null,
-      "elapsed_ms": 1159.97
+      "patch_verified": false,
+      "reason": "ORDER_TRANSITION",
+      "elapsed_ms": 489.17
     },
     {
       "id": "validation-finance-01",
@@ -77,11 +77,11 @@
       "suite": "validation",
       "domain": "finance",
       "expected_category": "DEFECTIVE",
-      "verdict": "UNSUPPORTED_CONSTRUCT",
-      "sandbox_confirmed": false,
+      "verdict": "COUNTEREXAMPLE_PROVEN",
+      "sandbox_confirmed": true,
       "patch_verified": false,
-      "reason": "Expected one valid exported function",
-      "elapsed_ms": 394.65
+      "reason": "NO_NEGATIVE_TRANSFER",
+      "elapsed_ms": 454.8
     },
     {
       "id": "validation-finance-02",
@@ -89,11 +89,11 @@
       "suite": "validation",
       "domain": "finance",
       "expected_category": "DEFECTIVE",
-      "verdict": "UNSUPPORTED_CONSTRUCT",
-      "sandbox_confirmed": false,
+      "verdict": "COUNTEREXAMPLE_PROVEN",
+      "sandbox_confirmed": true,
       "patch_verified": false,
-      "reason": "Expected one valid exported function",
-      "elapsed_ms": 426.9
+      "reason": "DISCOUNT_BOUNDS",
+      "elapsed_ms": 466.6
     },
     {
       "id": "validation-finance-03",
@@ -101,11 +101,11 @@
       "suite": "validation",
       "domain": "finance",
       "expected_category": "DEFECTIVE",
-      "verdict": "UNSUPPORTED_CONSTRUCT",
-      "sandbox_confirmed": false,
+      "verdict": "COUNTEREXAMPLE_PROVEN",
+      "sandbox_confirmed": true,
       "patch_verified": false,
-      "reason": "Expected one valid exported function",
-      "elapsed_ms": 423.26
+      "reason": "INVOICE_BOUNDS",
+      "elapsed_ms": 492.48
     },
     {
       "id": "validation-finance-04",
@@ -113,11 +113,11 @@
       "suite": "validation",
       "domain": "finance",
       "expected_category": "VALID",
-      "verdict": "UNSUPPORTED_CONSTRUCT",
+      "verdict": "VERIFIED_BOUNDED",
       "sandbox_confirmed": false,
       "patch_verified": false,
-      "reason": "Expected one valid exported function",
-      "elapsed_ms": 403.82
+      "reason": null,
+      "elapsed_ms": 482.26
     },
     {
       "id": "validation-finance-05",
@@ -125,11 +125,11 @@
       "suite": "validation",
       "domain": "finance",
       "expected_category": "VALID",
-      "verdict": "UNSUPPORTED_CONSTRUCT",
+      "verdict": "VERIFIED_BOUNDED",
       "sandbox_confirmed": false,
       "patch_verified": false,
-      "reason": "Expected one valid exported function",
-      "elapsed_ms": 384.23
+      "reason": null,
+      "elapsed_ms": 472.58
     },
     {
       "id": "validation-order-01",
@@ -137,11 +137,11 @@
       "suite": "validation",
       "domain": "order_state",
       "expected_category": "DEFECTIVE",
-      "verdict": "UNSUPPORTED_CONSTRUCT",
-      "sandbox_confirmed": false,
+      "verdict": "COUNTEREXAMPLE_PROVEN",
+      "sandbox_confirmed": true,
       "patch_verified": false,
-      "reason": "Expected transitionOrder",
-      "elapsed_ms": 454.47
+      "reason": "ORDER_TRANSITION",
+      "elapsed_ms": 476.21
     },
     {
       "id": "validation-order-02",
@@ -149,11 +149,11 @@
       "suite": "validation",
       "domain": "order_state",
       "expected_category": "DEFECTIVE",
-      "verdict": "UNSUPPORTED_CONSTRUCT",
-      "sandbox_confirmed": false,
+      "verdict": "COUNTEREXAMPLE_PROVEN",
+      "sandbox_confirmed": true,
       "patch_verified": false,
-      "reason": "Expected transitionOrder",
-      "elapsed_ms": 399.42
+      "reason": "ORDER_TRANSITION",
+      "elapsed_ms": 506.76
     },
     {
       "id": "validation-order-03",
@@ -161,11 +161,11 @@
       "suite": "validation",
       "domain": "order_state",
       "expected_category": "DEFECTIVE",
-      "verdict": "UNSUPPORTED_CONSTRUCT",
-      "sandbox_confirmed": false,
+      "verdict": "COUNTEREXAMPLE_PROVEN",
+      "sandbox_confirmed": true,
       "patch_verified": false,
-      "reason": "Expected transitionOrder",
-      "elapsed_ms": 447.4
+      "reason": "ORDER_TRANSITION",
+      "elapsed_ms": 493.94
     },
     {
       "id": "validation-order-04",
@@ -173,11 +173,11 @@
       "suite": "validation",
       "domain": "order_state",
       "expected_category": "VALID",
-      "verdict": "UNSUPPORTED_CONSTRUCT",
+      "verdict": "VERIFIED_BOUNDED",
       "sandbox_confirmed": false,
       "patch_verified": false,
-      "reason": "Expected transitionOrder",
-      "elapsed_ms": 374.64
+      "reason": null,
+      "elapsed_ms": 480.97
     },
     {
       "id": "validation-order-05",
@@ -185,11 +185,11 @@
       "suite": "validation",
       "domain": "order_state",
       "expected_category": "VALID",
-      "verdict": "UNSUPPORTED_CONSTRUCT",
+      "verdict": "VERIFIED_BOUNDED",
       "sandbox_confirmed": false,
       "patch_verified": false,
-      "reason": "Expected transitionOrder",
-      "elapsed_ms": 479.12
+      "reason": null,
+      "elapsed_ms": 561.83
     },
     {
       "id": "validation-subscription-01",
@@ -197,11 +197,11 @@
       "suite": "validation",
       "domain": "subscription",
       "expected_category": "DEFECTIVE",
-      "verdict": "UNSUPPORTED_CONSTRUCT",
-      "sandbox_confirmed": false,
+      "verdict": "COUNTEREXAMPLE_PROVEN",
+      "sandbox_confirmed": true,
       "patch_verified": false,
-      "reason": "Expected canProvisionSeats",
-      "elapsed_ms": 409.38
+      "reason": "QUOTA_ELIGIBILITY",
+      "elapsed_ms": 514.62
     },
     {
       "id": "validation-subscription-02",
@@ -209,11 +209,11 @@
       "suite": "validation",
       "domain": "subscription",
       "expected_category": "DEFECTIVE",
-      "verdict": "UNSUPPORTED_CONSTRUCT",
-      "sandbox_confirmed": false,
+      "verdict": "COUNTEREXAMPLE_PROVEN",
+      "sandbox_confirmed": true,
       "patch_verified": false,
-      "reason": "Expected canProvisionSeats",
-      "elapsed_ms": 458.76
+      "reason": "QUOTA_ELIGIBILITY",
+      "elapsed_ms": 538.42
     },
     {
       "id": "validation-subscription-03",
@@ -221,11 +221,11 @@
       "suite": "validation",
       "domain": "subscription",
       "expected_category": "DEFECTIVE",
-      "verdict": "UNSUPPORTED_CONSTRUCT",
-      "sandbox_confirmed": false,
+      "verdict": "COUNTEREXAMPLE_PROVEN",
+      "sandbox_confirmed": true,
       "patch_verified": false,
-      "reason": "Expected canProvisionSeats",
-      "elapsed_ms": 478.22
+      "reason": "QUOTA_ELIGIBILITY",
+      "elapsed_ms": 530.49
     },
     {
       "id": "validation-subscription-04",
@@ -233,11 +233,11 @@
       "suite": "validation",
       "domain": "subscription",
       "expected_category": "VALID",
-      "verdict": "UNSUPPORTED_CONSTRUCT",
+      "verdict": "VERIFIED_BOUNDED",
       "sandbox_confirmed": false,
       "patch_verified": false,
-      "reason": "Expected canProvisionSeats",
-      "elapsed_ms": 448.06
+      "reason": null,
+      "elapsed_ms": 538.33
     },
     {
       "id": "validation-subscription-05",
@@ -245,11 +245,11 @@
       "suite": "validation",
       "domain": "subscription",
       "expected_category": "VALID",
-      "verdict": "UNSUPPORTED_CONSTRUCT",
+      "verdict": "VERIFIED_BOUNDED",
       "sandbox_confirmed": false,
       "patch_verified": false,
-      "reason": "Expected canProvisionSeats",
-      "elapsed_ms": 488.52
+      "reason": null,
+      "elapsed_ms": 527.71
     }
   ]
 }
