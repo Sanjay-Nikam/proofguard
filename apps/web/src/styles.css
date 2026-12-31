@@ -184,6 +184,14 @@ details[open] summary { margin-bottom: 9px; }
 .mode-switch button { display: inline-flex; align-items: center; gap: 8px; padding: 9px 13px; border: 1px solid transparent; border-radius: 8px; color: #aebbd0; font-size: 13px; font-weight: 650; }
 .mode-switch .mode-active { color: #a1f2dc; background: #203c3a; border-color: #34645b; }
 .custom-controls { display: grid; gap: 10px; margin-bottom: 15px; }
+.github-loader { display: grid; gap: 7px; padding: 12px; border: 1px solid #34475c; border-radius: 10px; background: #172333; }
+.github-loader label { color: #dce6f3; font-size: 13px; font-weight: 650; }
+.github-input-row { display: flex; align-items: center; gap: 8px; }
+.github-input-row input { min-width: 0; flex: 1; padding: 9px 10px; border: 1px solid #394960; border-radius: 7px; background: #202d3f; color: #e4ebf4; font-size: 12px; }
+.github-input-row .small-button { white-space: nowrap; padding: 8px 10px; }
+.github-samples { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; color: var(--muted); font-size: 11px; }
+.github-samples button { padding: 4px 8px; border: 1px solid #394a60; border-radius: 999px; color: #b8c7da; background: #223044; }
+.file-info a { display: inline-flex; align-items: center; gap: 3px; color: #a4e7d4; text-decoration: underline; }
 .upload-zone { display: flex; align-items: center; gap: 10px; padding: 13px; border: 1px dashed #47627b; border-radius: 10px; color: #9fc7ff; background: #172333; }
 .upload-zone.dragging { border-color: var(--accent); background: #203b3c; }
 .upload-zone strong { color: #dce6f3; font-size: 13px; }

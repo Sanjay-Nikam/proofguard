@@ -7,6 +7,8 @@ from collections import OrderedDict
 from contextlib import asynccontextmanager
 import hashlib
 import json
+import math
+import os
 from typing import Any, AsyncIterator, Awaitable, Callable
 
 from fastapi import FastAPI, HTTPException, Request, Response
@@ -18,6 +20,7 @@ from pydantic import BaseModel
 
 from .models import Verdict, VerificationReport
 from .custom_rules import CustomVerificationReport, pipeline_status, verify_custom
+from .github_loader import fetch_github_file
 from .verification_service import (
     ROOT, CodeTooLarge, DomainMismatch, Preset, RequestedDomain, _load_presets,
     _load_variants, deno_ready, prepare_verification, run_verification,
@@ -41,12 +44,69 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     app.state.slots = asyncio.Semaphore(2)
     app.state.cache = OrderedDict()
     app.state.inflight = {}
+    app.state.custom_tasks = set()
     yield
     if app.state.inflight:
         await asyncio.gather(*tuple(app.state.inflight.values()), return_exceptions=True)
+    if app.state.custom_tasks:
+        await asyncio.gather(*tuple(app.state.custom_tasks), return_exceptions=True)
 
 
 app = FastAPI(title="ProofGuard", lifespan=lifespan)
+
+
+class GitHubFetchRequest(BaseModel):
+    url: str
+
+
+@app.post("/api/github/fetch")
+async def github_fetch(payload: GitHubFetchRequest) -> dict[str, str | int]:
+    return await fetch_github_file(payload.url)
+
+
+class VerificationDeadlineExceeded(TimeoutError):
+    pass
+
+
+def verifier_timeout_seconds() -> float:
+    try:
+        value = float(os.environ.get("VERIFIER_TIMEOUT_SECONDS", "10"))
+        return value if math.isfinite(value) and value > 0 else 10.0
+    except ValueError:
+        return 10.0
+
+
+async def run_custom_with_deadline(request: Request, code: str, invariant: str,
+                                   progress: Callable[[str], None] | None) -> VerificationReport:
+    state = request.app.state
+    started = False
+
+    async def compute() -> VerificationReport:
+        nonlocal started
+        async with state.slots:
+            started = True
+            return await asyncio.to_thread(verify_custom, code, invariant, progress=progress)
+
+    # A timed-out request must not release its slot while the worker is still running.
+    task = asyncio.create_task(compute())
+    state.custom_tasks.add(task)
+
+    def finished(done: asyncio.Task) -> None:
+        state.custom_tasks.discard(done)
+        if not done.cancelled():
+            done.exception()
+
+    task.add_done_callback(finished)
+    try:
+        return await asyncio.wait_for(asyncio.shield(task), timeout=verifier_timeout_seconds())
+    except TimeoutError as exc:
+        if not started:
+            task.cancel()
+        raise VerificationDeadlineExceeded("Custom verification timed out. Try a simpler function or increase VERIFIER_TIMEOUT_SECONDS.") from exc
+    except asyncio.CancelledError:
+        if not started:
+            task.cancel()
+        raise
 
 
 @app.get("/api/health")
@@ -162,10 +222,11 @@ def stream_response(domain: str, operation: Callable[[Callable[[str], None]], Aw
                         yield ": ping\n\n"
             try:
                 result, cache_status = await task
-            except Exception:
+            except Exception as exc:
                 if not detailed:
                     raise
-                reason = "Verification could not complete. Please try again."
+                reason = (str(exc) if isinstance(exc, VerificationDeadlineExceeded)
+                          else "Verification could not complete. Please try again.")
                 result = CustomVerificationReport(
                     verdict=Verdict.INCONCLUSIVE_SOLVER_UNKNOWN, reason=reason,
                     fix_unavailable_reason=reason,
@@ -246,13 +307,15 @@ async def verify_custom_endpoint(request: Request) -> Response:
         raise HTTPException(422, "Code is required.")
 
     async def operation(progress: Callable[[str], None] | None) -> tuple[VerificationReport, str]:
-        async with request.app.state.slots:
-            report = await asyncio.to_thread(verify_custom, payload.code, payload.invariant, progress=progress)
+        report = await run_custom_with_deadline(request, payload.code, payload.invariant, progress)
         return report, "MISS"
 
     if "text/event-stream" in request.headers.get("accept", ""):
         return stream_response("custom", operation, detailed=True)
-    report, _ = await operation(None)
+    try:
+        report, _ = await operation(None)
+    except VerificationDeadlineExceeded as exc:
+        raise HTTPException(504, str(exc)) from exc
     from fastapi.responses import JSONResponse
     return JSONResponse(report.model_dump(mode="json"))
 

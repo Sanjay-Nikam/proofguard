@@ -105,3 +105,13 @@ Enter a boolean invariant using Python-style operators such as `and`, `or`, `not
 Custom functions may also declare multiple postconditions in TypeScript comments, for example `@ensures result >= 0` and `@ensures result <= balance`. The API combines these with the workspace rule. Use `@requires balance >= 0` to restrict the input domain. Preconditions must be satisfiable within the modeled bounds. A custom report includes `fix_available`, `suggested_fix` and `fix_unavailable_reason`. Proposed guards preserve results that already satisfy the postconditions and are returned only after re-verification.
 
 Uploaded files are read into the editor and submitted as multipart data using the current edited source. UTF-8 BOM and Windows CRLF line endings are supported. Run `python tests/check_upload_live.py` with the project interpreter to exercise temporary files against a local Uvicorn instance. Run `node --test tests/test_web_upload.mjs` for the client upload helpers.
+
+### Load a public GitHub TypeScript file
+
+In **Custom Code / Upload**, paste a GitHub blob or raw file URL and select **Fetch File**. The example buttons load the repository's Finance and Subscription examples with matching invariant expressions. Review or edit the source before selecting **Verify Custom Code**. A suggested fix can be applied and re-verified through the same multipart flow.
+
+`POST /api/github/fetch` accepts `{"url":"https://github.com/owner/repo/blob/main/path/file.ts"}` and returns `code`, `filename`, `source_url`, `raw_url` and `size_bytes`. Only public `.ts` files up to 50 KiB are supported. Downloads time out after ten seconds. Invalid URLs or text return HTTP 400, missing files 404, oversized files 413, empty files 422, and download timeouts 504.
+
+Set `VERIFIER_TIMEOUT_SECONDS` to change the custom verification request deadline from its default of 10 seconds. JSON requests return HTTP 504 on timeout. An already-open SSE stream returns an inconclusive report with a timeout reason.
+
+Run `node --test tests/test_web_upload.mjs tests/test_github_url.mjs` for the frontend tests and `python -m pytest tests/test_day9_github.py -v` for the GitHub loader tests. The latter use a mocked HTTP transport and require no internet connection.

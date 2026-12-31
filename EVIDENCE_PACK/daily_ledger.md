@@ -1214,3 +1214,11 @@ tests/test_subscription_quota.py::test_unknown_tiers_are_ineligible[unknown] PAS
 -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
 ================= 115 passed, 1 warning in 208.75s (0:03:28) ==================
 ```
+
+## Day 9 — Public GitHub URL loader
+
+- Added GitHub blob/raw TypeScript loading, source badges and example URLs. Loaded files use the existing multipart verification flow.
+- Added a 50 KiB download limit and a ten-second download timeout. `VERIFIER_TIMEOUT_SECONDS` controls the custom verification deadline, defaulting to 10 seconds. Expired queued work is removed.
+- Verified both example URLs against GitHub and the Finance URL through the local frontend proxy. The example rules also passed multipart verification tests.
+- Full pytest output is in [day9_pytest.txt](day9_pytest.txt). Result `133 passed, 1 warning in 190.65s (0:03:10)`.
+- Frontend tests passed 6/6. The TypeScript/Vite production build passed without a chunk-size warning.

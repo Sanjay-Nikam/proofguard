@@ -38,3 +38,9 @@ Run `pytest -v` before committing. Record exact output and relevant findings in 
 - Custom rules use bounded boolean expressions over `input`, `result`, and `accepted`. Rules apply to accepted results.
 - The custom API supports JSON and multipart TypeScript files. Other languages remain unsupported.
 - Simple proposed guards are returned only after bounded re-verification and concrete checks.
+
+## Day 9 progress
+
+- Added public GitHub TypeScript URL loading to the custom workspace and reused multipart verification for loaded files.
+- GitHub loads accept blob and raw URLs, UTF-8 files up to 50 KiB, and a ten-second download deadline.
+- Custom verification uses `VERIFIER_TIMEOUT_SECONDS` with a default of ten seconds. Streamed timeouts report an inconclusive result.

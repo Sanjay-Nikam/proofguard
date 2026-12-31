@@ -1,11 +1,12 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { createUploadForm, MAX_FILE_BYTES, readTypeScriptFile } from "./fileUpload.js";
+import { GITHUB_SAMPLES, githubUrlError } from "./githubUrl.js";
 const CodeEditor = lazy(() => import("./CodeEditor"));
 import {
   Activity, ArrowRight, BadgeCheck, Braces, Check, CheckCircle2, ChevronDown,
   Circle, CircleAlert, CircleDollarSign, Clipboard, Code2, FileCode2,
   Fingerprint, Layers3, ListChecks, LoaderCircle, PackageCheck, Play,
-  RotateCcw, ShieldCheck, SlidersHorizontal, Ticket, Workflow, Upload, FileText,
+  RotateCcw, ShieldCheck, SlidersHorizontal, Ticket, Workflow, Upload, FileText, Link2,
 } from "lucide-react";
 
 type Domain = "finance" | "subscription" | "order_state";
@@ -26,6 +27,7 @@ type Report = {
   model_assumptions: string[];
 };
 type Health = { status: string; deno_ready: boolean; domains: Domain[] };
+type GitHubFile = { code: string; filename: string; source_url: string; raw_url: string; size_bytes: number };
 type Stage = "ast_parse" | "z3_solve" | "deno_confirm" | "patch_verify" | "complete";
 type StageStatus = "idle" | "running" | "passed" | "counterexample" | "error" | "skipped";
 type Pipeline = Record<Stage, StageStatus>;
@@ -237,7 +239,11 @@ export default function App() {
   const [mode, setMode] = useState<"custom" | "presets">("custom");
   const [customCode, setCustomCode] = useState(CUSTOM_EXAMPLE);
   const [invariant, setInvariant] = useState("result >= 0");
-  const [fileInfo, setFileInfo] = useState<{ name: string; size: number } | null>(null);
+  const [fileInfo, setFileInfo] = useState<{ name: string; size: number; sourceUrl?: string } | null>(null);
+  const [githubUrl, setGithubUrl] = useState("");
+  const [githubError, setGithubError] = useState("");
+  const [githubLoading, setGithubLoading] = useState(false);
+  const githubRequest = useRef<AbortController | null>(null);
   const [uploadError, setUploadError] = useState("");
   const [readingFile, setReadingFile] = useState(false);
   const [dragging, setDragging] = useState(false);
@@ -287,24 +293,28 @@ export default function App() {
           setSelected(examples[0].id); setCode(examples[0].code); setDomain(examples[0].domain);
         }
       }).catch(() => { if (!controller.signal.aborted) { setHealth(null); setConnectionError(true); } });
-    return () => { controller.abort(); activeRequest.current?.abort(); };
+    return () => { controller.abort(); activeRequest.current?.abort(); githubRequest.current?.abort(); };
   }, [attempt, run]);
 
   function clearResult() {
     activeRequest.current?.abort();
     setRunning(false); setReport(null); setStage(null); setUpdates({}); setError("");
   }
+  function cancelGitHub() {
+    githubRequest.current?.abort(); githubRequest.current = null; setGithubLoading(false);
+  }
   function choosePreset(preset: Preset) {
     clearResult(); setSelected(preset.id); setCode(preset.code); setDomain(preset.domain);
   }
   function switchMode(next: "custom" | "presets") {
     if (next === mode) return;
-    uploadSequence.current++; setReadingFile(false);
+    uploadSequence.current++; setReadingFile(false); cancelGitHub();
     clearResult(); setMode(next);
     if (next === "presets" && code) void run(code, domain);
   }
   async function loadFile(file?: File) {
     if (!file) return;
+    cancelGitHub(); setGithubError("");
     const sequence = ++uploadSequence.current;
     clearResult(); setUploadError(""); setReadingFile(false);
     setReadingFile(true);
@@ -318,6 +328,30 @@ export default function App() {
       if (sequence === uploadSequence.current) setReadingFile(false);
     }
   }
+  async function loadGitHub(value: string, sampleInvariant?: string) {
+    cancelGitHub(); uploadSequence.current++; setReadingFile(false);
+    clearResult(); setUploadError(""); setGithubError(""); setGithubUrl(value);
+    const invalid = githubUrlError(value);
+    if (invalid) { setGithubError(invalid); return; }
+    const controller = new AbortController();
+    githubRequest.current = controller; setGithubLoading(true);
+    try {
+      const response = await fetch(API + "/api/github/fetch", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ url: value.trim() }), signal: controller.signal,
+      });
+      if (!response.ok) throw await verificationError(response);
+      const file = await response.json() as GitHubFile;
+      if (controller.signal.aborted) return;
+      setCustomCode(file.code);
+      setFileInfo({ name: file.filename, size: file.size_bytes, sourceUrl: file.source_url });
+      if (sampleInvariant !== undefined) setInvariant(sampleInvariant);
+    } catch (cause) {
+      if (!controller.signal.aborted) setGithubError(cause instanceof Error ? cause.message : "Could not load the GitHub file.");
+    } finally {
+      if (githubRequest.current === controller) { githubRequest.current = null; setGithubLoading(false); }
+    }
+  }
   function applyFix(source: string) {
     if (mode === "custom") {
       setCustomCode(source); void run(source, "auto", invariant, fileInfo?.name);
@@ -327,7 +361,7 @@ export default function App() {
   }
   function editCode(value: string) {
     if (mode === "custom") {
-      uploadSequence.current++; setReadingFile(false); setUploadError(""); setCustomCode(value);
+      uploadSequence.current++; setReadingFile(false); cancelGitHub(); setGithubError(""); setUploadError(""); setCustomCode(value);
     }
     else { setCode(value); setSelected(""); }
     clearResult();
@@ -386,6 +420,21 @@ export default function App() {
             <span className="language-tag"><span>TS</span> TypeScript</span>
           </div>
           {mode === "custom" && <div className="custom-controls">
+            <div className="github-loader">
+              <label htmlFor="github-url">Load from GitHub URL</label>
+              <div className="github-input-row">
+                <input id="github-url" type="url" value={githubUrl} placeholder="https://github.com/owner/repo/blob/main/file.ts"
+                  onChange={event => { cancelGitHub(); setGithubUrl(event.target.value); setGithubError(""); }}
+                  onKeyDown={event => { if (event.key === "Enter" && githubUrl.trim()) void loadGitHub(githubUrl); }} />
+                <button className="small-button" disabled={!githubUrl.trim() || githubLoading} onClick={() => void loadGitHub(githubUrl)}>
+                  {githubLoading ? <LoaderCircle className="spin" size={14} /> : <Link2 size={14} />}{githubLoading ? "Fetching…" : "Fetch File"}
+                </button>
+              </div>
+              <div className="github-samples"><span>Examples</span>{GITHUB_SAMPLES.map(sample =>
+                <button key={sample.url} onClick={() => void loadGitHub(sample.url, sample.invariant)}>{sample.label}</button>)}</div>
+              {githubLoading && <div className="file-info" role="status">Fetching GitHub file…</div>}
+              {githubError && <div className="upload-error" role="alert">{githubError}</div>}
+            </div>
             <div className={"upload-zone " + (dragging ? "dragging" : "")}
               onDragOver={event => { event.preventDefault(); setDragging(true); }}
               onDragLeave={() => setDragging(false)}
@@ -397,7 +446,9 @@ export default function App() {
                 const file = event.target.files?.[0]; event.target.value = ""; void loadFile(file);
               }} />
             </div>
-            {fileInfo && <div className="file-info"><FileText size={14} /> {fileInfo.name} · {fileInfo.size.toLocaleString()} bytes</div>}
+            {fileInfo && <div className="file-info"><FileText size={14} /> {fileInfo.name} · {fileInfo.size.toLocaleString()} bytes
+              {fileInfo.sourceUrl && <a href={fileInfo.sourceUrl} target="_blank" rel="noreferrer">View on GitHub <Link2 size={12} /></a>}
+            </div>}
             {uploadError && <div className="upload-error" role="alert">{uploadError}</div>}
             {readingFile && <div className="file-info" role="status">Reading file…</div>}
             <label className="rule-control">Business invariant
@@ -421,7 +472,7 @@ export default function App() {
               </select><ChevronDown size={15} /></span>
             </label>}
             <button className="verify-button" disabled={running || !health || (mode === "custom"
-              ? readingFile || !!uploadError || !customCode.trim() || (!invariant.trim() && !/@ensures\s+\S/.test(customCode)) || customSize > MAX_FILE_BYTES : !code.trim())}
+              ? readingFile || githubLoading || !!uploadError || !customCode.trim() || (!invariant.trim() && !/@ensures\s+\S/.test(customCode)) || customSize > MAX_FILE_BYTES : !code.trim())}
               onClick={() => void (mode === "custom" ? run(customCode, "auto", invariant, fileInfo?.name) : run(code, domain))}>
               {running ? <LoaderCircle size={16} className="spin" /> : <Play size={15} fill="currentColor" />}
               {running ? "Verifying…" : mode === "custom" ? "Verify Custom Code" : "Verify Code"}
