@@ -1,19 +1,20 @@
 # ProofGuard
 
-ProofGuard is a planned verifier for pure TypeScript business logic. This repository currently contains the initial monorepo layout and report schemas.
+ProofGuard models bounded TypeScript business arithmetic and checks the model with Z3 and concrete Deno examples. The current implementation supports a small subset of positional `transferFunds` functions with numeric parameters, arithmetic expressions, conditionals, and object returns.
 
-## Planned verification pipeline
+## Run the finance example
 
-1. Parse the TypeScript and identify the supported function structure.
-2. Model the business invariants with Z3.
-3. Confirm candidate counterexamples using concrete execution.
-4. Evaluate a proposed patch against the invariants and liveness examples.
+From the repository root in PowerShell
 
-The executable verification pipeline is not implemented yet. The schemas and their tests do not establish that a program has been verified.
+```powershell
+.\.venv\Scripts\python.exe -m services.verifier_api.app.spike_cli benchmarks/dev/finance_01_negative_transfer.ts
+```
 
-## Local setup
+The report includes the concrete counterexample, proposed positive-amount guard, bounded recheck, reference examples, and a Vitest test string. The command prints the proposed source without modifying the benchmark.
 
-Use Python 3.11 or later. Deno is also required for the planned concrete execution stage.
+## Setup and tests
+
+Install Python 3.11 or later and Deno, then run
 
 ```powershell
 python -m venv .venv
@@ -21,9 +22,10 @@ python -m venv .venv
 .\.venv\Scripts\pytest.exe -v
 ```
 
-## Layout
+## Model limits
 
-- `services/verifier_api/` contains the report schemas.
-- `services/sandbox_runner/`, `services/mcp_server/`, and `apps/web/` reserve space for later work.
-- `benchmarks/`, `tests/`, and `scripts/` hold examples, tests, and tooling as development progresses.
-- `EVIDENCE_PACK/daily_ledger.md` records completed milestones and test results.
+Balances range from 0 to 1e9 and amounts from -1e9 to 1e9. Nonzero amounts have magnitude at least 1e-6. Z3 uses exact real arithmetic, which does not model JavaScript IEEE-754 rounding. The bounded verdict applies to that mathematical model, with concrete confirmation of the selected examples.
+
+The Deno probe runs local modeled examples as ordinary tests. It is not a hardened runner for arbitrary TypeScript. The standalone tagged JSON codec supports special numeric values and undefined values. A general-purpose purity gate and hardened execution harness remain unimplemented.
+
+See `EVIDENCE_PACK/daily_ledger.md` for the recorded test results.

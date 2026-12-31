@@ -25,6 +25,7 @@ class VerifiedPatch(BaseModel):
 
 
 class Metrics(BaseModel):
+    solver_status: str | None = None
     elapsed_ms: float = Field(default=0, ge=0)
     liveness_witnesses: int = Field(default=0, ge=0)
 
@@ -35,6 +36,7 @@ class VerificationReport(BaseModel):
     patch: VerifiedPatch | None = None
     metrics: Metrics = Field(default_factory=Metrics)
     generated_vitest: str | None = None
+    model_assumptions: list[str] = Field(default_factory=list)
 
     @model_validator(mode="after")
     def require_confirmation_for_proven_verdict(self) -> "VerificationReport":
