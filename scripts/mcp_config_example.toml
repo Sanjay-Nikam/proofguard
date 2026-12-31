@@ -1,0 +1,4 @@
+# Copy this table into ~/.codex/config.toml and adjust both absolute paths.
+[mcp_servers.proofguard]
+command = 'C:\Users\Rohit\Downloads\ProofGuard\.venv\Scripts\python.exe'
+args = ['C:\Users\Rohit\Downloads\ProofGuard\services\mcp_server\server.py']
