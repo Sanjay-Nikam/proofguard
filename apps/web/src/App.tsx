@@ -23,7 +23,7 @@ type Report = {
 type Health = { status: string; deno_ready: boolean; domains: Domain[] };
 type Stage = "ast_parse" | "z3_solve" | "deno_confirm" | "patch_verify" | "complete";
 
-const API = (import.meta.env.VITE_API_BASE_URL || (window.location.port === "8000" ? window.location.origin : "http://127.0.0.1:8000")).replace(/\/$/, "");
+const API = (import.meta.env.VITE_API_BASE_URL || (import.meta.env.PROD ? window.location.origin : "http://127.0.0.1:8000")).replace(/\/$/, "");
 
 const domains: Record<Domain, { title: string; functionName: string; icon: typeof CircleDollarSign }> = {
   finance: { title: "Finance", functionName: "transferFunds", icon: CircleDollarSign },

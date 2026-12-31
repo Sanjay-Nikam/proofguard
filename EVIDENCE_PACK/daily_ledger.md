@@ -541,3 +541,120 @@ Config exists: True
 Python exists: True
 Server exists: True
 ~~~
+
+## Day 6 — Automated benchmark and container deployment
+
+- Added the 18-case specification-labeled manifest and a runner that calls the existing domain verifiers without changing their logic. Results and summary are in `benchmark_results.json` and `benchmark_summary.md`.
+- The development suite confirmed all 3 defects. All 15 independent validation cases were unsupported, including all 6 valid cases. The observed 0.0% false-positive rate therefore provides no evidence of successful validation coverage.
+- Added the multi-stage Dockerfile, build exclusions, and Render blueprint. The production UI now uses the serving origin for API requests by default.
+- The frontend build passed with the existing editor chunk-size warning. Docker was unavailable locally, so the image was not built or run.
+- Four new tests passed alongside the existing 65. The full suite emitted one Starlette HTTPX deprecation warning.
+
+### pytest -v
+
+~~~text
+============================= test session starts =============================
+platform win32 -- Python 3.12.10, pytest-9.2.0, pluggy-1.7.0 -- C:\Users\Rohit\Downloads\ProofGuard\.venv\Scripts\python.exe
+cachedir: .pytest_cache
+rootdir: C:\Users\Rohit\Downloads\ProofGuard
+configfile: pytest.ini
+testpaths: tests
+plugins: anyio-4.17.0
+collecting ... collected 69 items
+
+tests/test_day1_spike.py::test_buggy_example_is_confirmed_and_patch_reverified PASSED [  1%]
+tests/test_day1_spike.py::test_safe_example_is_bounded_verified PASSED   [  2%]
+tests/test_day1_spike.py::test_unmodeled_loop_is_reported PASSED         [  4%]
+tests/test_day1_spike.py::test_tagged_json_round_trips_in_deno PASSED    [  5%]
+tests/test_day1_spike.py::test_stalled_worker_is_terminated PASSED       [  7%]
+tests/test_day2_domains_and_ir.py::test_order_counterexample_and_patch PASSED [  8%]
+tests/test_day2_domains_and_ir.py::test_safe_order_is_bounded_verified PASSED [ 10%]
+tests/test_day2_domains_and_ir.py::test_early_return_overrides_later_branch PASSED [ 11%]
+tests/test_day2_domains_and_ir.py::test_unlisted_state_is_not_ignored[] PASSED [ 13%]
+tests/test_day2_domains_and_ir.py::test_unlisted_state_is_not_ignored[UNLISTED] PASSED [ 14%]
+tests/test_day2_domains_and_ir.py::test_unlisted_state_is_not_ignored[__PG_OTHER_STR__] PASSED [ 15%]
+tests/test_day2_domains_and_ir.py::test_order_loop_is_unmodeled PASSED   [ 17%]
+tests/test_day2_domains_and_ir.py::test_cli_on_development_examples[finance] PASSED [ 18%]
+tests/test_day2_domains_and_ir.py::test_cli_on_development_examples[order] PASSED [ 20%]
+tests/test_day2_domains_and_ir.py::test_cli_on_development_examples[quota] PASSED [ 21%]
+tests/test_day2_domains_and_ir.py::test_subscription_quota_boundaries[1-1-10-10-True] PASSED [ 23%]
+tests/test_day2_domains_and_ir.py::test_subscription_quota_boundaries[0-5-10-10-False] PASSED [ 24%]
+tests/test_day2_domains_and_ir.py::test_subscription_quota_boundaries[6-5-10-10-False] PASSED [ 26%]
+tests/test_day2_domains_and_ir.py::test_subscription_quota_boundaries[1-5-11-10-False] PASSED [ 27%]
+tests/test_day2_domains_and_ir.py::test_quota_counterexample_and_patch PASSED [ 28%]
+tests/test_day2_domains_and_ir.py::test_safe_quota_is_bounded_verified PASSED [ 30%]
+tests/test_day2_domains_and_ir.py::test_quota_other_string_is_distinct_from_literal PASSED [ 31%]
+tests/test_day3_api.py::test_health_and_presets PASSED                   [ 33%]
+tests/test_day3_api.py::test_verify_bundled_example[finance] PASSED      [ 34%]
+tests/test_day3_api.py::test_verify_bundled_example[subscription] PASSED [ 36%]
+tests/test_day3_api.py::test_verify_bundled_example[order] PASSED        [ 37%]
+tests/test_day3_api.py::test_repeat_request_uses_cache PASSED            [ 39%]
+tests/test_day3_api.py::test_stream_has_ordered_events_and_report PASSED [ 40%]
+tests/test_day3_api.py::test_oversized_utf8_payload_is_rejected PASSED   [ 42%]
+tests/test_day3_api.py::test_unsupported_requests_are_explicit PASSED    [ 43%]
+tests/test_day3_api.py::test_cached_stream_reports_cache_hit PASSED      [ 44%]
+tests/test_day3_api.py::test_supported_edited_examples[finance] PASSED   [ 46%]
+tests/test_day3_api.py::test_supported_edited_examples[subscription] PASSED [ 47%]
+tests/test_day3_api.py::test_supported_edited_examples[order] PASSED     [ 49%]
+tests/test_day3_api.py::test_unsupported_stream_completes_without_verification PASSED [ 50%]
+tests/test_day3_api.py::test_supported_edit_stream PASSED                [ 52%]
+tests/test_day5_mcp.py::test_mcp_initializes_and_lists_tools PASSED      [ 53%]
+tests/test_day5_mcp.py::test_mcp_health_and_presets PASSED               [ 55%]
+tests/test_day5_mcp.py::test_mcp_confirms_finance_and_returns_verified_patch PASSED [ 56%]
+tests/test_day5_mcp.py::test_mcp_verifies_fixed_and_rejects_unsupported PASSED [ 57%]
+tests/test_day5_mcp.py::test_mcp_enforces_utf8_payload_limit PASSED      [ 59%]
+tests/test_day5_mcp.py::test_mcp_stdout_contains_only_json_rpc PASSED    [ 60%]
+tests/test_day6_eval_harness.py::test_manifest_covers_both_suites PASSED [ 62%]
+tests/test_day6_eval_harness.py::test_development_defects_are_confirmed PASSED [ 63%]
+tests/test_day6_eval_harness.py::test_container_and_render_configuration PASSED [ 65%]
+tests/test_day6_eval_harness.py::test_false_positive_rate_uses_valid_cases_as_denominator PASSED [ 66%]
+tests/test_finance_ir.py::test_source_size_limit PASSED                  [ 68%]
+tests/test_finance_ir.py::test_tree_depth_limit PASSED                   [ 69%]
+tests/test_finance_ir.py::test_tree_node_limit PASSED                    [ 71%]
+tests/test_models.py::test_report_round_trip PASSED                      [ 72%]
+tests/test_models.py::test_proven_requires_confirmation PASSED           [ 73%]
+tests/test_models.py::test_confirmed_report_is_serializable PASSED       [ 75%]
+tests/test_models.py::test_unknown_is_distinct_from_verified PASSED      [ 76%]
+tests/test_models.py::test_metrics_reject_negative_values PASSED         [ 78%]
+tests/test_order_lifecycle.py::test_valid_transitions[CREATED-PAID] PASSED [ 79%]
+tests/test_order_lifecycle.py::test_valid_transitions[PAID-SHIPPED] PASSED [ 81%]
+tests/test_order_lifecycle.py::test_valid_transitions[SHIPPED-DELIVERED] PASSED [ 82%]
+tests/test_order_lifecycle.py::test_valid_transitions[CREATED-CANCELLED] PASSED [ 84%]
+tests/test_order_lifecycle.py::test_valid_transitions[PAID-CANCELLED] PASSED [ 85%]
+tests/test_order_lifecycle.py::test_valid_transitions[PAID-REFUNDED] PASSED [ 86%]
+tests/test_order_lifecycle.py::test_terminal_states_have_no_outgoing_transitions[CANCELLED] PASSED [ 88%]
+tests/test_order_lifecycle.py::test_terminal_states_have_no_outgoing_transitions[FAILED] PASSED [ 89%]
+tests/test_order_lifecycle.py::test_terminal_states_have_no_outgoing_transitions[REFUNDED] PASSED [ 91%]
+tests/test_order_lifecycle.py::test_terminal_states_have_no_outgoing_transitions[DELIVERED] PASSED [ 92%]
+tests/test_order_lifecycle.py::test_unknown_and_skipped_states_are_rejected PASSED [ 94%]
+tests/test_order_lifecycle.py::test_order_example_runs_in_deno PASSED    [ 95%]
+tests/test_subscription_quota.py::test_quota_and_expiration_boundaries PASSED [ 97%]
+tests/test_subscription_quota.py::test_unknown_tiers_are_ineligible[] PASSED [ 98%]
+tests/test_subscription_quota.py::test_unknown_tiers_are_ineligible[unknown] PASSED [100%]
+
+============================== warnings summary ===============================
+.venv\Lib\site-packages\fastapi\testclient.py:1
+  C:\Users\Rohit\Downloads\ProofGuard\.venv\Lib\site-packages\fastapi\testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+    from starlette.testclient import TestClient as TestClient  # noqa
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+======================= 69 passed, 1 warning in 50.68s ========================
+
+~~~
+
+### python benchmarks/run_eval.py
+
+~~~text
+# ProofGuard benchmark baseline
+
+| Suite | Cases | Valid cases | False positives | FP rate | Defects proven | Valid bounded | Unsupported / inconclusive | Errors | Avg ms |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| dev | 3 | 0 | 0 | 0.0% | 3 | 0 | 0 | 0 | 1742.93 |
+| validation | 15 | 6 | 0 | 0.0% | 0 | 0 | 15 | 0 | 431.39 |
+| overall | 18 | 6 | 0 | 0.0% | 3 | 0 | 15 | 0 | 649.98 |
+
+False-positive rate uses all ground-truth VALID cases as the denominator. A suite with no VALID cases is displayed as 0.0% and provides no false-positive-rate evidence.
+
+Unsupported and inconclusive cases are abstentions. A defect counts as proven only when Deno confirms its counterexample. Elapsed time includes worker startup.
+
+~~~

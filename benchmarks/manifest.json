@@ -1,0 +1,146 @@
+[
+  {
+    "id": "dev-finance-01",
+    "path": "benchmarks/dev/finance_01_negative_transfer.ts",
+    "suite": "dev",
+    "domain": "finance",
+    "expected_category": "DEFECTIVE",
+    "ground_truth_reason": "A nonpositive amount can be accepted."
+  },
+  {
+    "id": "dev-subscription-01",
+    "path": "benchmarks/dev/subscription_01_expired_plan.ts",
+    "suite": "dev",
+    "domain": "subscription",
+    "expected_category": "DEFECTIVE",
+    "ground_truth_reason": "Expiration is not checked."
+  },
+  {
+    "id": "dev-order-01",
+    "path": "benchmarks/dev/order_01_cancelled_to_refunded.ts",
+    "suite": "dev",
+    "domain": "order_state",
+    "expected_category": "DEFECTIVE",
+    "ground_truth_reason": "A cancelled order can transition to refunded."
+  },
+  {
+    "id": "validation-finance-01",
+    "path": "benchmarks/validation/finance_01.ts",
+    "suite": "validation",
+    "domain": "finance",
+    "expected_category": "DEFECTIVE",
+    "ground_truth_reason": "A zero transfer is accepted despite the positive-amount requirement."
+  },
+  {
+    "id": "validation-finance-02",
+    "path": "benchmarks/validation/finance_02.ts",
+    "suite": "validation",
+    "domain": "finance",
+    "expected_category": "DEFECTIVE",
+    "ground_truth_reason": "Negative discount percentages are accepted."
+  },
+  {
+    "id": "validation-finance-03",
+    "path": "benchmarks/validation/finance_03.ts",
+    "suite": "validation",
+    "domain": "finance",
+    "expected_category": "DEFECTIVE",
+    "ground_truth_reason": "A fee exceeding the invoice total is accepted."
+  },
+  {
+    "id": "validation-finance-04",
+    "path": "benchmarks/validation/finance_04.ts",
+    "suite": "validation",
+    "domain": "finance",
+    "expected_category": "VALID",
+    "ground_truth_reason": "The transfer amount must be positive and covered by the sender."
+  },
+  {
+    "id": "validation-finance-05",
+    "path": "benchmarks/validation/finance_05.ts",
+    "suite": "validation",
+    "domain": "finance",
+    "expected_category": "VALID",
+    "ground_truth_reason": "Price and inclusive percentage bounds are checked."
+  },
+  {
+    "id": "validation-order-01",
+    "path": "benchmarks/validation/order_01.ts",
+    "suite": "validation",
+    "domain": "order_state",
+    "expected_category": "DEFECTIVE",
+    "ground_truth_reason": "CREATED can skip PAID and advance directly to SHIPPED."
+  },
+  {
+    "id": "validation-order-02",
+    "path": "benchmarks/validation/order_02.ts",
+    "suite": "validation",
+    "domain": "order_state",
+    "expected_category": "DEFECTIVE",
+    "ground_truth_reason": "The terminal REFUNDED state can transition again."
+  },
+  {
+    "id": "validation-order-03",
+    "path": "benchmarks/validation/order_03.ts",
+    "suite": "validation",
+    "domain": "order_state",
+    "expected_category": "DEFECTIVE",
+    "ground_truth_reason": "Cancellation is accepted after shipping."
+  },
+  {
+    "id": "validation-order-04",
+    "path": "benchmarks/validation/order_04.ts",
+    "suite": "validation",
+    "domain": "order_state",
+    "expected_category": "VALID",
+    "ground_truth_reason": "Only the listed transitions are accepted."
+  },
+  {
+    "id": "validation-order-05",
+    "path": "benchmarks/validation/order_05.ts",
+    "suite": "validation",
+    "domain": "order_state",
+    "expected_category": "VALID",
+    "ground_truth_reason": "Allowed next states are returned and other transitions return null."
+  },
+  {
+    "id": "validation-subscription-01",
+    "path": "benchmarks/validation/subscription_01.ts",
+    "suite": "validation",
+    "domain": "subscription",
+    "expected_category": "DEFECTIVE",
+    "ground_truth_reason": "The expiration day is rejected despite the inclusive specification."
+  },
+  {
+    "id": "validation-subscription-02",
+    "path": "benchmarks/validation/subscription_02.ts",
+    "suite": "validation",
+    "domain": "subscription",
+    "expected_category": "DEFECTIVE",
+    "ground_truth_reason": "A request for every remaining seat is rejected."
+  },
+  {
+    "id": "validation-subscription-03",
+    "path": "benchmarks/validation/subscription_03.ts",
+    "suite": "validation",
+    "domain": "subscription",
+    "expected_category": "DEFECTIVE",
+    "ground_truth_reason": "Nonpositive seat counts are accepted."
+  },
+  {
+    "id": "validation-subscription-04",
+    "path": "benchmarks/validation/subscription_04.ts",
+    "suite": "validation",
+    "domain": "subscription",
+    "expected_category": "VALID",
+    "ground_truth_reason": "Supported plans map to multipliers and other plans return null."
+  },
+  {
+    "id": "validation-subscription-05",
+    "path": "benchmarks/validation/subscription_05.ts",
+    "suite": "validation",
+    "domain": "subscription",
+    "expected_category": "VALID",
+    "ground_truth_reason": "The reservation checks expiration and bounds before computing remaining seats."
+  }
+]

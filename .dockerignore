@@ -1,0 +1,11 @@
+.git
+.venv
+**/node_modules
+**/__pycache__
+**/*.pyc
+.pytest_cache
+**/.pytest_cache
+apps/web/dist
+**/*.tsbuildinfo
+.env
+.env.*
