@@ -81,3 +81,27 @@ docker run --rm -p 8000:8000 proofguard
 ~~~
 
 Open http://localhost:8000. The production UI uses the API's origin by default. Render can use the repository's `render.yaml` blueprint and `/api/health` health check.
+
+
+## Custom TypeScript workspace
+
+Start the API and web development server from the repository root in separate terminals.
+
+```powershell
+.\.venv\Scripts\python.exe -m uvicorn services.verifier_api.app.main:app --host 127.0.0.1 --port 8000
+```
+
+```powershell
+Set-Location apps/web
+npm run dev
+```
+
+Open the Vite address printed in the second terminal. Choose **Custom Code / Upload** to paste a typed exported function or load a UTF-8 `.ts` file up to 50 KiB. The editor remains editable after loading.
+
+Enter a boolean invariant using Python-style operators such as `and`, `or`, `not`, comparisons, and basic arithmetic. Examples include `result >= 0` and `result.balance >= input.balance`. Input names are the function's typed parameters or object properties. The rule applies to accepted results. False, null, undefined, thrown errors, and objects with a false `ok`, `allowed`, or `valid` flag are treated as rejections.
+
+`POST /api/verify/custom` accepts JSON with `code`, `invariant`, and optional `language` set to `typescript`, or multipart fields `file`, `invariant`, and `language`. Request `Accept: text/event-stream` for pipeline events and the final report. The verifier models a bounded pure-TypeScript subset with exact real arithmetic. It can propose a verified guard for some simple return expressions when the function already has a simple rejection path. Other cases may have a counterexample without a patch.
+
+Custom functions may also declare multiple postconditions in TypeScript comments, for example `@ensures result >= 0` and `@ensures result <= balance`. The API combines these with the workspace rule. Use `@requires balance >= 0` to restrict the input domain. Preconditions must be satisfiable within the modeled bounds. A custom report includes `fix_available`, `suggested_fix` and `fix_unavailable_reason`. Proposed guards preserve results that already satisfy the postconditions and are returned only after re-verification.
+
+Uploaded files are read into the editor and submitted as multipart data using the current edited source. UTF-8 BOM and Windows CRLF line endings are supported. Run `python tests/check_upload_live.py` with the project interpreter to exercise temporary files against a local Uvicorn instance. Run `node --test tests/test_web_upload.mjs` for the client upload helpers.
