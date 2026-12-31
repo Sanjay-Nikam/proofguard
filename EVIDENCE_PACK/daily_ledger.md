@@ -317,3 +317,123 @@ tests/test_subscription_quota.py::test_unknown_tiers_are_ineligible[unknown] PAS
 ```text
 ======================= 59 passed, 1 warning in 49.66s ========================
 ```
+
+## 2026-12-31 — Day 4 web demo
+
+- Created the React, Vite, TypeScript, and Tailwind workspace in `apps/web/`. It loads health and presets, edits TypeScript with line numbers, streams pipeline events, shows reports and proposed fixes, and copies generated Vitest code.
+- The first preset runs automatically on connection. Applying a verified patch replaces the editor source and starts a new verification.
+- The API serves the built frontend when `apps/web/dist/` exists. The requested CORS middleware and preflight test were not added, so the separate Vite development origin cannot be used for live API calls. Browser inspection was declined and the visual flow remains unverified.
+- Node 26.13.0 and npm 12.2.2 were available. Deno 2.9.10 was installed locally in the ignored virtual environment after the initial test run could not find it.
+- The Python suite passed all 59 existing tests with one Starlette HTTPX deprecation warning. The frontend build passed with a Vite warning about the separately loaded editor chunk.
+- Launch from the repository root in two PowerShell terminals. Start the frontend build watcher first, then the backend after the first build completes. Open http://127.0.0.1:8000.
+
+~~~powershell
+npm.cmd --prefix apps/web run build -- --watch
+$env:Path = "$PWD\.venv\Scripts;$env:Path"; python -m uvicorn services.verifier_api.app.main:app --host 127.0.0.1 --port 8000
+~~~
+
+### pytest -v
+
+~~~text
+============================= test session starts =============================
+platform win32 -- Python 3.12.10, pytest-9.2.0, pluggy-1.7.0 -- C:\Users\Rohit\Downloads\ProofGuard\.venv\Scripts\python.exe
+cachedir: .pytest_cache
+rootdir: C:\Users\Rohit\Downloads\ProofGuard
+configfile: pytest.ini
+testpaths: tests
+plugins: anyio-4.17.0
+collecting ... collected 59 items
+
+tests/test_day1_spike.py::test_buggy_example_is_confirmed_and_patch_reverified PASSED [  1%]
+tests/test_day1_spike.py::test_safe_example_is_bounded_verified PASSED   [  3%]
+tests/test_day1_spike.py::test_unmodeled_loop_is_reported PASSED         [  5%]
+tests/test_day1_spike.py::test_tagged_json_round_trips_in_deno PASSED    [  6%]
+tests/test_day1_spike.py::test_stalled_worker_is_terminated PASSED       [  8%]
+tests/test_day2_domains_and_ir.py::test_order_counterexample_and_patch PASSED [ 10%]
+tests/test_day2_domains_and_ir.py::test_safe_order_is_bounded_verified PASSED [ 11%]
+tests/test_day2_domains_and_ir.py::test_early_return_overrides_later_branch PASSED [ 13%]
+tests/test_day2_domains_and_ir.py::test_unlisted_state_is_not_ignored[] PASSED [ 15%]
+tests/test_day2_domains_and_ir.py::test_unlisted_state_is_not_ignored[UNLISTED] PASSED [ 16%]
+tests/test_day2_domains_and_ir.py::test_unlisted_state_is_not_ignored[__PG_OTHER_STR__] PASSED [ 18%]
+tests/test_day2_domains_and_ir.py::test_order_loop_is_unmodeled PASSED   [ 20%]
+tests/test_day2_domains_and_ir.py::test_cli_on_development_examples[finance] PASSED [ 22%]
+tests/test_day2_domains_and_ir.py::test_cli_on_development_examples[order] PASSED [ 23%]
+tests/test_day2_domains_and_ir.py::test_cli_on_development_examples[quota] PASSED [ 25%]
+tests/test_day2_domains_and_ir.py::test_subscription_quota_boundaries[1-1-10-10-True] PASSED [ 27%]
+tests/test_day2_domains_and_ir.py::test_subscription_quota_boundaries[0-5-10-10-False] PASSED [ 28%]
+tests/test_day2_domains_and_ir.py::test_subscription_quota_boundaries[6-5-10-10-False] PASSED [ 30%]
+tests/test_day2_domains_and_ir.py::test_subscription_quota_boundaries[1-5-11-10-False] PASSED [ 32%]
+tests/test_day2_domains_and_ir.py::test_quota_counterexample_and_patch PASSED [ 33%]
+tests/test_day2_domains_and_ir.py::test_safe_quota_is_bounded_verified PASSED [ 35%]
+tests/test_day2_domains_and_ir.py::test_quota_other_string_is_distinct_from_literal PASSED [ 37%]
+tests/test_day3_api.py::test_health_and_presets PASSED                   [ 38%]
+tests/test_day3_api.py::test_verify_bundled_example[finance] PASSED      [ 40%]
+tests/test_day3_api.py::test_verify_bundled_example[subscription] PASSED [ 42%]
+tests/test_day3_api.py::test_verify_bundled_example[order] PASSED        [ 44%]
+tests/test_day3_api.py::test_repeat_request_uses_cache PASSED            [ 45%]
+tests/test_day3_api.py::test_stream_has_ordered_events_and_report PASSED [ 47%]
+tests/test_day3_api.py::test_oversized_utf8_payload_is_rejected PASSED   [ 49%]
+tests/test_day3_api.py::test_unsupported_requests_are_explicit PASSED    [ 50%]
+tests/test_day3_api.py::test_cached_stream_reports_cache_hit PASSED      [ 52%]
+tests/test_day3_api.py::test_supported_edited_examples[finance] PASSED   [ 54%]
+tests/test_day3_api.py::test_supported_edited_examples[subscription] PASSED [ 55%]
+tests/test_day3_api.py::test_supported_edited_examples[order] PASSED     [ 57%]
+tests/test_day3_api.py::test_unsupported_stream_completes_without_verification PASSED [ 59%]
+tests/test_day3_api.py::test_supported_edit_stream PASSED                [ 61%]
+tests/test_finance_ir.py::test_source_size_limit PASSED                  [ 62%]
+tests/test_finance_ir.py::test_tree_depth_limit PASSED                   [ 64%]
+tests/test_finance_ir.py::test_tree_node_limit PASSED                    [ 66%]
+tests/test_models.py::test_report_round_trip PASSED                      [ 67%]
+tests/test_models.py::test_proven_requires_confirmation PASSED           [ 69%]
+tests/test_models.py::test_confirmed_report_is_serializable PASSED       [ 71%]
+tests/test_models.py::test_unknown_is_distinct_from_verified PASSED      [ 72%]
+tests/test_models.py::test_metrics_reject_negative_values PASSED         [ 74%]
+tests/test_order_lifecycle.py::test_valid_transitions[CREATED-PAID] PASSED [ 76%]
+tests/test_order_lifecycle.py::test_valid_transitions[PAID-SHIPPED] PASSED [ 77%]
+tests/test_order_lifecycle.py::test_valid_transitions[SHIPPED-DELIVERED] PASSED [ 79%]
+tests/test_order_lifecycle.py::test_valid_transitions[CREATED-CANCELLED] PASSED [ 81%]
+tests/test_order_lifecycle.py::test_valid_transitions[PAID-CANCELLED] PASSED [ 83%]
+tests/test_order_lifecycle.py::test_valid_transitions[PAID-REFUNDED] PASSED [ 84%]
+tests/test_order_lifecycle.py::test_terminal_states_have_no_outgoing_transitions[CANCELLED] PASSED [ 86%]
+tests/test_order_lifecycle.py::test_terminal_states_have_no_outgoing_transitions[FAILED] PASSED [ 88%]
+tests/test_order_lifecycle.py::test_terminal_states_have_no_outgoing_transitions[REFUNDED] PASSED [ 89%]
+tests/test_order_lifecycle.py::test_terminal_states_have_no_outgoing_transitions[DELIVERED] PASSED [ 91%]
+tests/test_order_lifecycle.py::test_unknown_and_skipped_states_are_rejected PASSED [ 93%]
+tests/test_order_lifecycle.py::test_order_example_runs_in_deno PASSED    [ 94%]
+tests/test_subscription_quota.py::test_quota_and_expiration_boundaries PASSED [ 96%]
+tests/test_subscription_quota.py::test_unknown_tiers_are_ineligible[] PASSED [ 98%]
+tests/test_subscription_quota.py::test_unknown_tiers_are_ineligible[unknown] PASSED [100%]
+
+============================== warnings summary ===============================
+.venv\Lib\site-packages\fastapi\testclient.py:1
+  C:\Users\Rohit\Downloads\ProofGuard\.venv\Lib\site-packages\fastapi\testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+    from starlette.testclient import TestClient as TestClient  # noqa
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+======================= 59 passed, 1 warning in 52.69s ========================
+
+~~~
+
+### npm run build
+
+~~~text
+npm notice run proofguard-web@0.1.0 build
+npm notice run tsc --noEmit && vite build
+vite v8.4.6 building client environment for production...
+transforming...
+✓ 2288 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/index.html                       0.53 kB │ gzip:   0.34 kB
+dist/assets/index-B59w3PP0.css       16.45 kB │ gzip:   4.98 kB
+dist/assets/index-BkQE-c5U.js       241.75 kB │ gzip:  76.79 kB
+dist/assets/CodeEditor-Dl92rZ1A.js  515.33 kB │ gzip: 172.55 kB
+
+[plugin builtin:vite-reporter]
+(!) Some chunks are larger than 500 kB after minification. Consider:
+- Using dynamic import() to code-split the application
+- Use build.rolldownOptions.output.codeSplitting to improve chunking: https://rolldown.rs/reference/OutputOptions.codeSplitting
+- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.
+✓ built in 865ms
+
+~~~
