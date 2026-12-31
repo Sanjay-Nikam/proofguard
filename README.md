@@ -60,3 +60,24 @@ The stdio server exposes the same bounded verifier used by the HTTP API. It acce
 4. Restart Codex and use `codex mcp list` to confirm the server is configured. Ask Codex to call `check_proofguard_health` and `list_proofguard_presets`.
 
 The server launches directly from its absolute script path and works from any working directory. Diagnostics go to stderr. Its stdout carries MCP JSON-RPC messages.
+
+## Benchmark baseline
+
+Run from the repository root with the virtual environment active and Deno available on PATH.
+
+~~~powershell
+python benchmarks/run_eval.py
+~~~
+
+The runner evaluates the existing domain verifiers against the labels in [benchmarks/manifest.json](benchmarks/manifest.json). It writes [the per-case results](EVIDENCE_PACK/benchmark_results.json) and [the summary](EVIDENCE_PACK/benchmark_summary.md). It exits nonzero for false positives or evaluation errors. Unsupported and inconclusive cases are reported as abstentions. A zero false-positive rate does not establish coverage when valid cases were unsupported.
+
+## Container deployment
+
+Build and run the single-service image locally.
+
+~~~powershell
+docker build -t proofguard .
+docker run --rm -p 8000:8000 proofguard
+~~~
+
+Open http://localhost:8000. The production UI uses the API's origin by default. Render can use the repository's `render.yaml` blueprint and `/api/health` health check.

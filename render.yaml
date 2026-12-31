@@ -1,0 +1,7 @@
+services:
+  - type: web
+    name: proofguard
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /api/health
