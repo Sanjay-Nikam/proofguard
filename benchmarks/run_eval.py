@@ -14,17 +14,11 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 from services.verifier_api.app.models import Verdict
-from services.verifier_api.app.order_verifier import verify_order
-from services.verifier_api.app.quota_verifier import verify_quota
-from services.verifier_api.app.spike_cli import verify_finance
+from services.verifier_api.app.general_verifier import verify_typescript
 
 MANIFEST = ROOT / "benchmarks" / "manifest.json"
 EVIDENCE = ROOT / "EVIDENCE_PACK"
-VERIFIERS = {
-    "finance": verify_finance,
-    "subscription": verify_quota,
-    "order_state": verify_order,
-}
+DOMAINS = {"finance", "subscription", "order_state"}
 ABSTENTIONS = {Verdict.UNSUPPORTED_CONSTRUCT.value, Verdict.INCONCLUSIVE_SOLVER_UNKNOWN.value}
 
 
@@ -43,7 +37,7 @@ def load_manifest(path: Path = MANIFEST) -> list[dict[str, str]]:
                 raise ValueError(f"Missing or invalid manifest field {field}")
         if case["id"] in ids or case["suite"] not in {"dev", "validation"}:
             raise ValueError(f"Duplicate ID or invalid suite: {case['id']}")
-        if case["domain"] not in VERIFIERS or case["expected_category"] not in {"DEFECTIVE", "VALID"}:
+        if case["domain"] not in DOMAINS or case["expected_category"] not in {"DEFECTIVE", "VALID"}:
             raise ValueError(f"Invalid domain or category: {case['id']}")
         source = (ROOT / case["path"]).resolve()
         suite_dir = ROOT / "benchmarks" / case["suite"]
@@ -65,7 +59,7 @@ def evaluate_case(case: dict[str, str]) -> dict[str, Any]:
     try:
         path = ROOT / case["path"]
         source = path.read_text(encoding="utf-8")
-        report = VERIFIERS[case["domain"]](source, path.name)
+        report = verify_typescript(source, case["domain"])
         result.update(
             verdict=report.verdict.value,
             sandbox_confirmed=bool(report.counterexample and report.counterexample.sandbox_confirmed),

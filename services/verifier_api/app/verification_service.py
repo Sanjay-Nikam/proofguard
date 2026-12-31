@@ -14,6 +14,8 @@ import tree_sitter_typescript
 
 from .finance_ir import UnsupportedSyntax, _check_tree_limits, insert_positive_amount_guard, parse_finance
 from .models import Verdict, VerificationReport
+from .mini_ssa import parse_program
+from .general_verifier import verify_typescript
 from .order_verifier import _terminal_guard, parse_order, verify_order
 from .quota_verifier import _expiry_guard, parse_quota, verify_quota
 from .spike_cli import verify_finance
@@ -103,7 +105,15 @@ def _load_variants(presets: tuple[Preset, ...]) -> dict[tuple, Preset]:
     return result
 
 
-def run_verification(preset: Preset, progress: Callable[[str], None] | None) -> VerificationReport:
+@dataclass(frozen=True)
+class GeneralRequest:
+    code: str
+    domain: Domain
+
+
+def run_verification(preset: Preset | GeneralRequest, progress: Callable[[str], None] | None = None) -> VerificationReport:
+    if isinstance(preset, GeneralRequest):
+        return verify_typescript(preset.code, preset.domain, progress=progress)
     verifier = {"finance": verify_finance, "subscription": verify_quota, "order_state": verify_order}[preset.domain]
     return verifier(preset.code, preset.filename, progress=progress)
 
@@ -118,15 +128,16 @@ class DomainMismatch(ValueError):
 
 def prepare_verification(
     code: str, domain: RequestedDomain, variants: dict[tuple, Preset],
-) -> Preset | VerificationReport:
+) -> Preset | GeneralRequest | VerificationReport:
     if len(code.encode("utf-8")) > MAX_CODE_BYTES:
         raise CodeTooLarge("Code exceeds 15 KiB")
     preset = variants.get(_example_shape(code))
     if preset is None:
-        return VerificationReport(
-            verdict=Verdict.UNSUPPORTED_CONSTRUCT,
-            reason="This snippet is outside the supported example variants.",
-        )
+        try:
+            program = parse_program(code, domain)
+        except UnsupportedSyntax as exc:
+            return VerificationReport(verdict=Verdict.UNSUPPORTED_CONSTRUCT, reason=str(exc))
+        return GeneralRequest(code, program.domain)
     if domain not in ("auto", preset.domain):
         raise DomainMismatch("Domain does not match the example")
     {"finance": parse_finance, "subscription": parse_quota, "order_state": parse_order}[preset.domain](preset.code)
