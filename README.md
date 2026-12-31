@@ -31,3 +31,21 @@ Finance uses exact real arithmetic in Z3 and does not model JavaScript floating-
 The independent validation cases in `benchmarks/validation/` received syntax checks only. Do not tune against them before the designated evaluation milestone.
 
 See `EVIDENCE_PACK/daily_ledger.md` for recorded results.
+
+
+## HTTP backend
+
+Run the API from the repository root
+
+```powershell
+.\.venv\Scripts\python.exe -m uvicorn services.verifier_api.app.main:app --host 127.0.0.1 --port 8000
+```
+
+- `GET /api/health` reports the available domains and Deno readiness.
+- `GET /api/presets` returns the three bundled examples and their source.
+- `POST /api/verify` accepts `code` and an optional `domain`. Successful reports include an `X-Cache` header.
+- `POST /api/verify/stream` returns server-sent events for parsing, solving, concrete confirmation, patch verification, and completion. Cache hits and shared in-flight requests use their own events.
+
+The API accepts the bundled examples and a small set of known business-rule edits, including their corrected variants. Formatting and comments may differ. It runs the matching local example and returns its proposed source in the bundled formatting. Other snippets receive an `UNSUPPORTED_CONSTRUCT` report.
+
+Boundary checks are unavailable. Setting `include_fuzzer` or `include_edge_checks` to true returns HTTP 501. The API limits concurrent verification jobs to two, rejects code over 15 KiB, and caches successful reports in memory.

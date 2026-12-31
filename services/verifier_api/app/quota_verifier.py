@@ -9,7 +9,7 @@ from pathlib import Path
 import subprocess
 import tempfile
 import time
-from typing import Any
+from typing import Any, Callable
 
 from tree_sitter import Language, Node, Parser
 import tree_sitter_typescript
@@ -159,7 +159,7 @@ def _expected(inputs: dict[str, Any]) -> bool:
                                           inputs["currentDay"], inputs["planExpiresDay"]))
 
 
-def verify_quota(source: str, filename: str) -> VerificationReport:
+def verify_quota(source: str, filename: str, *, progress: Callable[[str], None] | None = None) -> VerificationReport:
     started = time.perf_counter()
 
     def report(verdict: Verdict, **fields: Any) -> VerificationReport:
@@ -177,6 +177,8 @@ def verify_quota(source: str, filename: str) -> VerificationReport:
             return 0
         return sum(value and _expected(case) for value, case in zip(_run_quota(text, cases), cases))
 
+    if progress:
+        progress("z3_solve")
     result = run_in_worker(_solve_quota, (source,))
     status = result["status"]
     if status == "UNSUPPORTED":
@@ -184,6 +186,8 @@ def verify_quota(source: str, filename: str) -> VerificationReport:
     if status not in {"SAT_BUG", "UNSAT_SAFE"}:
         return report(Verdict.INCONCLUSIVE_SOLVER_UNKNOWN, reason=result.get("reason"))
     try:
+        if progress:
+            progress("deno_confirm")
         if status == "UNSAT_SAFE":
             count = witnesses(source, result)
             if count < 2:
@@ -196,6 +200,8 @@ def verify_quota(source: str, filename: str) -> VerificationReport:
         counterexample = Counterexample(inputs=candidate["inputs"], observed=observed, sandbox_confirmed=True)
         patch = None
         generated = None
+        if progress:
+            progress("patch_verify")
         proposed = _expiry_guard(source)
         recheck = run_in_worker(_solve_quota, (proposed,))
         if recheck["status"] == "UNSAT_SAFE":

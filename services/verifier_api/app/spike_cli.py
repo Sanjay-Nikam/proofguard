@@ -7,7 +7,7 @@ import difflib
 import json
 from pathlib import Path
 import time
-from typing import Any
+from typing import Any, Callable
 
 from .finance_ir import UnsupportedSyntax, insert_positive_amount_guard
 from .finance_probe import ConcreteExecutionError, run_finance_cases
@@ -62,7 +62,8 @@ def _vitest(inputs: dict[str, Any], filename: str) -> str:
     )
 
 
-def verify_finance(source: str, filename: str = "finance_01_negative_transfer.ts") -> VerificationReport:
+def verify_finance(source: str, filename: str = "finance_01_negative_transfer.ts", *,
+                   progress: Callable[[str], None] | None = None) -> VerificationReport:
     start = time.perf_counter()
 
     def report(verdict: Verdict, **fields: Any) -> VerificationReport:
@@ -79,6 +80,8 @@ def verify_finance(source: str, filename: str = "finance_01_negative_transfer.ts
             **fields,
         )
 
+    if progress:
+        progress("z3_solve")
     result = solve_finance(source)
     status = result["status"]
     if status == "UNSUPPORTED":
@@ -87,6 +90,8 @@ def verify_finance(source: str, filename: str = "finance_01_negative_transfer.ts
         return report(Verdict.INCONCLUSIVE_SOLVER_UNKNOWN, reason=result.get("reason"))
 
     try:
+        if progress:
+            progress("deno_confirm")
         if status == "UNSAT_SAFE":
             count = _confirmed_witnesses(source, result["witnesses"])
             if count < 2:
@@ -102,6 +107,8 @@ def verify_finance(source: str, filename: str = "finance_01_negative_transfer.ts
         )
         patch = None
         generated_test = None
+        if progress:
+            progress("patch_verify")
         patched_source = insert_positive_amount_guard(source)
         recheck = solve_finance(patched_source)
         if recheck["status"] == "UNSAT_SAFE":

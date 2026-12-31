@@ -10,7 +10,7 @@ import re
 import subprocess
 import tempfile
 import time
-from typing import Any
+from typing import Any, Callable
 
 from tree_sitter import Language, Node, Parser
 import tree_sitter_typescript
@@ -230,7 +230,7 @@ def _terminal_guard(source: str) -> str:
     return (raw[:position] + guard + raw[position:]).decode("utf-8")
 
 
-def verify_order(source: str, filename: str) -> VerificationReport:
+def verify_order(source: str, filename: str, *, progress: Callable[[str], None] | None = None) -> VerificationReport:
     started = time.perf_counter()
 
     def report(verdict: Verdict, **fields: Any) -> VerificationReport:
@@ -247,6 +247,8 @@ def verify_order(source: str, filename: str) -> VerificationReport:
             return 0
         return sum(_run_order(text, cases))
 
+    if progress:
+        progress("z3_solve")
     result = run_in_worker(_solve_order, (source,))
     status = result["status"]
     if status == "UNSUPPORTED":
@@ -254,6 +256,8 @@ def verify_order(source: str, filename: str) -> VerificationReport:
     if status not in {"SAT_BUG", "UNSAT_SAFE"}:
         return report(Verdict.INCONCLUSIVE_SOLVER_UNKNOWN, reason=result.get("reason"))
     try:
+        if progress:
+            progress("deno_confirm")
         if status == "UNSAT_SAFE":
             count = witnesses(source, result)
             if count < 2:
@@ -268,6 +272,8 @@ def verify_order(source: str, filename: str) -> VerificationReport:
         counterexample = Counterexample(inputs=candidate["inputs"], observed=observed, sandbox_confirmed=True)
         patch = None
         generated = None
+        if progress:
+            progress("patch_verify")
         proposed = _terminal_guard(source)
         recheck = run_in_worker(_solve_order, (proposed,))
         if recheck["status"] == "UNSAT_SAFE":
