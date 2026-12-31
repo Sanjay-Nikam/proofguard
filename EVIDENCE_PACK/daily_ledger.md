@@ -307,3 +307,13 @@ tests/test_subscription_quota.py::test_unknown_tiers_are_ineligible[unknown] PAS
 -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
 ======================= 59 passed, 1 warning in 49.19s ========================
 ~~~
+
+## 2026-12-31 — PR #2 merge resolution
+
+- Model — Codex; reasoning effort was not reported.
+- Review — Preserved all five ledger entries, the backend documentation, and the verifier progress callbacks required by SSE. Retained the PR dependency pins.
+- Test — `pytest -v` passed with one Starlette HTTPX deprecation warning.
+
+```text
+======================= 59 passed, 1 warning in 49.66s ========================
+```
