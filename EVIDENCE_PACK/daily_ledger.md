@@ -437,3 +437,107 @@ dist/assets/CodeEditor-Dl92rZ1A.js  515.33 kB │ gzip: 172.55 kB
 ✓ built in 865ms
 
 ~~~
+
+## 2026-12-31 — Day 5 Codex MCP server
+
+- Added the official Python MCP SDK 1.30.0 and a stdio server exposing verification, presets, and health. FastAPI and MCP share the supported-example preparation and verification code.
+- The entrypoint resolves the repository from its file path and directs diagnostics to stderr. Windows solver workers use the virtual environment's windowless Python when available.
+- Added the Codex TOML example and README setup steps. The example's local Python and server paths were checked.
+- Six real stdio tests cover initialization, tool listing, health, presets, confirmed finance defects and verified patches, safe and unsupported snippets, UTF-8 size limits, and JSON-RPC-only stdout.
+- The full suite passed 65 tests with one Starlette HTTPX deprecation warning. The web app was unchanged.
+
+### pytest -v
+
+~~~text
+============================= test session starts =============================
+platform win32 -- Python 3.12.10, pytest-9.2.0, pluggy-1.7.0 -- C:\Users\Rohit\Downloads\ProofGuard\.venv\Scripts\python.exe
+cachedir: .pytest_cache
+rootdir: C:\Users\Rohit\Downloads\ProofGuard
+configfile: pytest.ini
+testpaths: tests
+plugins: anyio-4.17.0
+collecting ... collected 65 items
+
+tests/test_day1_spike.py::test_buggy_example_is_confirmed_and_patch_reverified PASSED [  1%]
+tests/test_day1_spike.py::test_safe_example_is_bounded_verified PASSED   [  3%]
+tests/test_day1_spike.py::test_unmodeled_loop_is_reported PASSED         [  4%]
+tests/test_day1_spike.py::test_tagged_json_round_trips_in_deno PASSED    [  6%]
+tests/test_day1_spike.py::test_stalled_worker_is_terminated PASSED       [  7%]
+tests/test_day2_domains_and_ir.py::test_order_counterexample_and_patch PASSED [  9%]
+tests/test_day2_domains_and_ir.py::test_safe_order_is_bounded_verified PASSED [ 10%]
+tests/test_day2_domains_and_ir.py::test_early_return_overrides_later_branch PASSED [ 12%]
+tests/test_day2_domains_and_ir.py::test_unlisted_state_is_not_ignored[] PASSED [ 13%]
+tests/test_day2_domains_and_ir.py::test_unlisted_state_is_not_ignored[UNLISTED] PASSED [ 15%]
+tests/test_day2_domains_and_ir.py::test_unlisted_state_is_not_ignored[__PG_OTHER_STR__] PASSED [ 16%]
+tests/test_day2_domains_and_ir.py::test_order_loop_is_unmodeled PASSED   [ 18%]
+tests/test_day2_domains_and_ir.py::test_cli_on_development_examples[finance] PASSED [ 20%]
+tests/test_day2_domains_and_ir.py::test_cli_on_development_examples[order] PASSED [ 21%]
+tests/test_day2_domains_and_ir.py::test_cli_on_development_examples[quota] PASSED [ 23%]
+tests/test_day2_domains_and_ir.py::test_subscription_quota_boundaries[1-1-10-10-True] PASSED [ 24%]
+tests/test_day2_domains_and_ir.py::test_subscription_quota_boundaries[0-5-10-10-False] PASSED [ 26%]
+tests/test_day2_domains_and_ir.py::test_subscription_quota_boundaries[6-5-10-10-False] PASSED [ 27%]
+tests/test_day2_domains_and_ir.py::test_subscription_quota_boundaries[1-5-11-10-False] PASSED [ 29%]
+tests/test_day2_domains_and_ir.py::test_quota_counterexample_and_patch PASSED [ 30%]
+tests/test_day2_domains_and_ir.py::test_safe_quota_is_bounded_verified PASSED [ 32%]
+tests/test_day2_domains_and_ir.py::test_quota_other_string_is_distinct_from_literal PASSED [ 33%]
+tests/test_day3_api.py::test_health_and_presets PASSED                   [ 35%]
+tests/test_day3_api.py::test_verify_bundled_example[finance] PASSED      [ 36%]
+tests/test_day3_api.py::test_verify_bundled_example[subscription] PASSED [ 38%]
+tests/test_day3_api.py::test_verify_bundled_example[order] PASSED        [ 40%]
+tests/test_day3_api.py::test_repeat_request_uses_cache PASSED            [ 41%]
+tests/test_day3_api.py::test_stream_has_ordered_events_and_report PASSED [ 43%]
+tests/test_day3_api.py::test_oversized_utf8_payload_is_rejected PASSED   [ 44%]
+tests/test_day3_api.py::test_unsupported_requests_are_explicit PASSED    [ 46%]
+tests/test_day3_api.py::test_cached_stream_reports_cache_hit PASSED      [ 47%]
+tests/test_day3_api.py::test_supported_edited_examples[finance] PASSED   [ 49%]
+tests/test_day3_api.py::test_supported_edited_examples[subscription] PASSED [ 50%]
+tests/test_day3_api.py::test_supported_edited_examples[order] PASSED     [ 52%]
+tests/test_day3_api.py::test_unsupported_stream_completes_without_verification PASSED [ 53%]
+tests/test_day3_api.py::test_supported_edit_stream PASSED                [ 55%]
+tests/test_day5_mcp.py::test_mcp_initializes_and_lists_tools PASSED      [ 56%]
+tests/test_day5_mcp.py::test_mcp_health_and_presets PASSED               [ 58%]
+tests/test_day5_mcp.py::test_mcp_confirms_finance_and_returns_verified_patch PASSED [ 60%]
+tests/test_day5_mcp.py::test_mcp_verifies_fixed_and_rejects_unsupported PASSED [ 61%]
+tests/test_day5_mcp.py::test_mcp_enforces_utf8_payload_limit PASSED      [ 63%]
+tests/test_day5_mcp.py::test_mcp_stdout_contains_only_json_rpc PASSED    [ 64%]
+tests/test_finance_ir.py::test_source_size_limit PASSED                  [ 66%]
+tests/test_finance_ir.py::test_tree_depth_limit PASSED                   [ 67%]
+tests/test_finance_ir.py::test_tree_node_limit PASSED                    [ 69%]
+tests/test_models.py::test_report_round_trip PASSED                      [ 70%]
+tests/test_models.py::test_proven_requires_confirmation PASSED           [ 72%]
+tests/test_models.py::test_confirmed_report_is_serializable PASSED       [ 73%]
+tests/test_models.py::test_unknown_is_distinct_from_verified PASSED      [ 75%]
+tests/test_models.py::test_metrics_reject_negative_values PASSED         [ 76%]
+tests/test_order_lifecycle.py::test_valid_transitions[CREATED-PAID] PASSED [ 78%]
+tests/test_order_lifecycle.py::test_valid_transitions[PAID-SHIPPED] PASSED [ 80%]
+tests/test_order_lifecycle.py::test_valid_transitions[SHIPPED-DELIVERED] PASSED [ 81%]
+tests/test_order_lifecycle.py::test_valid_transitions[CREATED-CANCELLED] PASSED [ 83%]
+tests/test_order_lifecycle.py::test_valid_transitions[PAID-CANCELLED] PASSED [ 84%]
+tests/test_order_lifecycle.py::test_valid_transitions[PAID-REFUNDED] PASSED [ 86%]
+tests/test_order_lifecycle.py::test_terminal_states_have_no_outgoing_transitions[CANCELLED] PASSED [ 87%]
+tests/test_order_lifecycle.py::test_terminal_states_have_no_outgoing_transitions[FAILED] PASSED [ 89%]
+tests/test_order_lifecycle.py::test_terminal_states_have_no_outgoing_transitions[REFUNDED] PASSED [ 90%]
+tests/test_order_lifecycle.py::test_terminal_states_have_no_outgoing_transitions[DELIVERED] PASSED [ 92%]
+tests/test_order_lifecycle.py::test_unknown_and_skipped_states_are_rejected PASSED [ 93%]
+tests/test_order_lifecycle.py::test_order_example_runs_in_deno PASSED    [ 95%]
+tests/test_subscription_quota.py::test_quota_and_expiration_boundaries PASSED [ 96%]
+tests/test_subscription_quota.py::test_unknown_tiers_are_ineligible[] PASSED [ 98%]
+tests/test_subscription_quota.py::test_unknown_tiers_are_ineligible[unknown] PASSED [100%]
+
+============================== warnings summary ===============================
+.venv\Lib\site-packages\fastapi\testclient.py:1
+  C:\Users\Rohit\Downloads\ProofGuard\.venv\Lib\site-packages\fastapi\testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+    from starlette.testclient import TestClient as TestClient  # noqa
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+======================= 65 passed, 1 warning in 45.87s ========================
+
+~~~
+
+### MCP configuration check
+
+~~~text
+Config exists: True
+Python exists: True
+Server exists: True
+~~~

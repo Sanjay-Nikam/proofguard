@@ -49,3 +49,14 @@ Run the API from the repository root
 The API accepts the bundled examples and a small set of known business-rule edits, including their corrected variants. Formatting and comments may differ. It runs the matching local example and returns its proposed source in the bundled formatting. Other snippets receive an `UNSUPPORTED_CONSTRUCT` report.
 
 Boundary checks are unavailable. Setting `include_fuzzer` or `include_edge_checks` to true returns HTTP 501. The API limits concurrent verification jobs to two, rejects code over 15 KiB, and caches successful reports in memory.
+
+## Using ProofGuard inside Codex (MCP)
+
+The stdio server exposes the same bounded verifier used by the HTTP API. It accepts the bundled examples and the supported business-rule variants described above.
+
+1. Install Python 3.11+, Deno, and the repository dependencies using the setup commands above. Ensure `deno` is on PATH or alongside the virtual environment's Python executable.
+2. Open `scripts/mcp_config_example.toml` and replace both absolute paths with the paths on your machine.
+3. Copy its `[mcp_servers.proofguard]` table into `~/.codex/config.toml`. Keep any existing configuration tables.
+4. Restart Codex and use `codex mcp list` to confirm the server is configured. Ask Codex to call `check_proofguard_health` and `list_proofguard_presets`.
+
+The server launches directly from its absolute script path and works from any working directory. Diagnostics go to stderr. Its stdout carries MCP JSON-RPC messages.

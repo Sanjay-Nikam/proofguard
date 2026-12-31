@@ -5,43 +5,23 @@ from __future__ import annotations
 import asyncio
 from collections import OrderedDict
 from contextlib import asynccontextmanager
-from dataclasses import dataclass, replace
 import hashlib
 import json
-import os
-from pathlib import Path
-import shutil
-import subprocess
-from typing import Any, AsyncIterator, Callable, Literal
+from typing import Any, AsyncIterator, Callable
 
 from fastapi import FastAPI, HTTPException, Request, Response
 from fastapi.responses import StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
-from tree_sitter import Language, Node, Parser
-import tree_sitter_typescript
 
-from .finance_ir import UnsupportedSyntax, _check_tree_limits, insert_positive_amount_guard, parse_finance
 from .models import Verdict, VerificationReport
-from .order_verifier import _terminal_guard, parse_order, verify_order
-from .quota_verifier import _expiry_guard, parse_quota, verify_quota
-from .spike_cli import verify_finance
+from .verification_service import (
+    ROOT, CodeTooLarge, DomainMismatch, Preset, RequestedDomain, _load_presets,
+    _load_variants, deno_ready, prepare_verification, run_verification,
+)
 
-Domain = Literal["finance", "subscription", "order_state"]
-RequestedDomain = Literal["auto", "finance", "subscription", "order_state"]
-ROOT = Path(__file__).resolve().parents[3]
-MAX_CODE_BYTES = 15 * 1024
 CACHE_SIZE = 128
 HEARTBEAT_SECONDS = 10.0
-
-PRESET_METADATA: tuple[tuple[str, str, Domain, str, str], ...] = (
-    ("finance-01", "Negative transfer", "finance",
-     "A transfer accepts a nonpositive amount.", "finance_01_negative_transfer.ts"),
-    ("subscription-01", "Expired plan", "subscription",
-     "A quota request ignores the plan expiration day.", "subscription_01_expired_plan.ts"),
-    ("order-01", "Cancelled to refunded", "order_state",
-     "An order permits a transition from a terminal state.", "order_01_cancelled_to_refunded.ts"),
-)
 
 
 class VerifyRequest(BaseModel):
@@ -49,76 +29,6 @@ class VerifyRequest(BaseModel):
     domain: RequestedDomain = "auto"
     include_fuzzer: bool = False
     include_edge_checks: bool = False
-
-
-@dataclass(frozen=True)
-class Preset:
-    id: str
-    title: str
-    domain: Domain
-    description: str
-    filename: str
-    code: str
-
-    def public(self) -> dict[str, str]:
-        return {"id": self.id, "title": self.title, "domain": self.domain,
-                "description": self.description, "code": self.code}
-
-
-def _load_presets() -> tuple[Preset, ...]:
-    return tuple(Preset(identifier, title, domain, description, filename,
-                        (ROOT / "benchmarks" / "dev" / filename).read_text(encoding="utf-8"))
-                 for identifier, title, domain, description, filename in PRESET_METADATA)
-
-
-def _example_shape(code: str) -> tuple | None:
-    """Compare known example syntax independently of formatting and comments."""
-    root = Parser(Language(tree_sitter_typescript.language_typescript())).parse(code.encode("utf-8")).root_node
-    if root.has_error:
-        return None
-    try:
-        _check_tree_limits(root)
-    except UnsupportedSyntax:
-        return None
-
-    def shape(node: Node) -> tuple | None:
-        if node.type in {"comment", ";"}:
-            return None
-        if not node.children:
-            return node.type, node.text
-        children = tuple(value for child in node.children if (value := shape(child)) is not None)
-        return node.type, children
-
-    return shape(root)
-
-
-def _replace_example(source: str, old: str, new: str) -> str:
-    if source.count(old) != 1:
-        raise ValueError("Bundled example changed; update its documented variants")
-    return source.replace(old, new, 1)
-
-
-def _load_variants(presets: tuple[Preset, ...]) -> dict[tuple, Preset]:
-    finance, quota, order = presets
-    finance_fixed = insert_positive_amount_guard(finance.code)
-    quota_fixed = _expiry_guard(quota.code)
-    order_fixed = _terminal_guard(order.code)
-    # Every executable variant is derived from a bundled local example.
-    variants = [
-        finance, replace(finance, code=finance_fixed),
-        replace(finance, code=_replace_example(
-            finance.code, "  if (amount > senderBalance) {",
-            "  if (amount < 0) return { ok: false, senderBalance, receiverBalance };\n  if (amount > senderBalance) {")),
-        quota, replace(quota, code=quota_fixed),
-        replace(quota, code=_replace_example(quota_fixed, "currentDay > planExpiresDay", "currentDay >= planExpiresDay")),
-        order, replace(order, code=order_fixed),
-        replace(order, code=_replace_example(order.code,
-            'nextStatus === "REFUNDED") return true;', 'nextStatus === "PAID") return true;')),
-    ]
-    result = {_example_shape(item.code): item for item in variants}
-    if None in result or len(result) != len(variants):
-        raise ValueError("Example variants must have distinct valid syntax")
-    return result
 
 
 @asynccontextmanager
@@ -136,23 +46,10 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
 app = FastAPI(title="ProofGuard", lifespan=lifespan)
 
 
-def _deno_ready() -> bool:
-    executable = shutil.which("deno")
-    if executable is None:
-        return False
-    try:
-        result = subprocess.run([executable, "--version"], capture_output=True, text=True,
-                                encoding="utf-8", timeout=2.5, check=False,
-                                env={**os.environ, "PYTHONUTF8": "1"})
-        return result.returncode == 0
-    except (OSError, subprocess.TimeoutExpired):
-        return False
-
-
 @app.get("/api/health")
 async def health() -> dict[str, Any]:
     return {"status": "ok", "domains": ["finance", "subscription", "order_state"],
-            "deno_ready": await asyncio.to_thread(_deno_ready)}
+            "deno_ready": await asyncio.to_thread(deno_ready)}
 
 
 @app.get("/api/presets")
@@ -161,26 +58,14 @@ async def presets(request: Request) -> list[dict[str, str]]:
 
 
 def _prepare(payload: VerifyRequest, request: Request) -> Preset | VerificationReport:
-    if len(payload.code.encode("utf-8")) > MAX_CODE_BYTES:
-        raise HTTPException(status_code=413, detail="Code exceeds 15 KiB")
     if payload.include_fuzzer or payload.include_edge_checks:
         raise HTTPException(status_code=501, detail="Boundary checks are not available")
-    preset = request.app.state.variants.get(_example_shape(payload.code))
-    if preset is None:
-        return VerificationReport(
-            verdict=Verdict.UNSUPPORTED_CONSTRUCT,
-            reason="This snippet is outside the supported example variants.",
-        )
-    if payload.domain not in ("auto", preset.domain):
-        raise HTTPException(status_code=422, detail="Domain does not match the example")
-    # Parse the trusted example variant before starting the verification task.
-    {"finance": parse_finance, "subscription": parse_quota, "order_state": parse_order}[preset.domain](preset.code)
-    return preset
-
-
-def _run(preset: Preset, progress: Callable[[str], None] | None) -> VerificationReport:
-    verifier = {"finance": verify_finance, "subscription": verify_quota, "order_state": verify_order}[preset.domain]
-    return verifier(preset.code, preset.filename, progress=progress)
+    try:
+        return prepare_verification(payload.code, payload.domain, request.app.state.variants)
+    except CodeTooLarge as exc:
+        raise HTTPException(status_code=413, detail=str(exc)) from exc
+    except DomainMismatch as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
 
 
 def _key(payload: VerifyRequest) -> tuple[str, str, bool]:
@@ -193,7 +78,7 @@ async def _compute(request: Request, key: tuple[str, str, bool], preset: Preset,
     state = request.app.state
     try:
         async with state.slots:
-            result = await asyncio.to_thread(_run, preset, progress)
+            result = await asyncio.to_thread(run_verification, preset, progress)
         if result.verdict in {Verdict.COUNTEREXAMPLE_PROVEN, Verdict.VERIFIED_BOUNDED}:
             state.cache[key] = result
             state.cache.move_to_end(key)
