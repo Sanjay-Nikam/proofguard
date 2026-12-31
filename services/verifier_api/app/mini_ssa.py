@@ -154,8 +154,9 @@ class Program:
 
 def parse_program(source: str, domain: str = "auto") -> Program:
     raw = source.encode("utf-8")
-    if len(raw) > 15 * 1024:
-        raise UnsupportedSyntax("Source exceeds 15 KiB")
+    limit = 50 * 1024 if domain == "custom" else 15 * 1024
+    if len(raw) > limit:
+        raise UnsupportedSyntax(f"Source exceeds {limit // 1024} KiB")
     root = Parser(Language(tree_sitter_typescript.language_typescript())).parse(raw).root_node
     _check_tree_limits(root)
     if root.has_error:
@@ -233,6 +234,35 @@ def parse_program(source: str, domain: str = "auto") -> Program:
             descriptions.append(("object", local, props, bindings))
         else:
             raise UnsupportedSyntax("Unsupported parameter shape")
+
+    if domain == "custom":
+        inputs, args, bindings = {}, [], {}
+        for kind, local, typ, mapping in descriptions:
+            fields = {local: typ} if kind == "scalar" else {key: typ[key] for key in mapping}
+            for key, actual_type in fields.items():
+                if actual_type not in {"number", "string", "boolean"} or key in inputs:
+                    raise UnsupportedSyntax("Custom inputs require unique primitive names and types")
+                inputs[key] = actual_type
+            if kind == "scalar":
+                args.append(local)
+                bindings[local] = local
+            else:
+                arg = {key: key for key in fields}
+                args.append(arg)
+                if local is not None:
+                    bindings[local] = arg
+                else:
+                    bindings.update({alias: key for key, alias in mapping.items()})
+        if not inputs:
+            raise UnsupportedSyntax("Custom functions require at least one typed input")
+        strings = set()
+        pending = [body]
+        while pending:
+            node = pending.pop()
+            if node.type == "string":
+                strings.add(literal_string(node))
+            pending.extend(node.named_children)
+        return Program(name, "custom", "custom", args, inputs, {}, bindings, body, strings)
 
     candidates = []
     domains = list(ALIASES) if domain == "auto" else [domain]
@@ -471,6 +501,7 @@ class State:
     threw: bool = False
     broken: bool = False
     value: Any = None
+    return_start: int | None = None
 
     def fork(self, condition: Any) -> State:
         return replace(self, env=self.env.copy(), constants=self.constants.copy(),
@@ -599,6 +630,7 @@ def statement(node: Node, state: State, ctx: z3.Context) -> list[State]:
         return left + right
     if kind == "return_statement":
         state.returned = True
+        state.return_start = node.start_byte
         state.value = expression(node.named_children[0], state.env, ctx) if node.named_children else UNDEFINED
         return [state]
     if kind == "throw_statement":

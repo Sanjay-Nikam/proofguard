@@ -7,14 +7,17 @@ from collections import OrderedDict
 from contextlib import asynccontextmanager
 import hashlib
 import json
-from typing import Any, AsyncIterator, Callable
+from typing import Any, AsyncIterator, Awaitable, Callable
 
 from fastapi import FastAPI, HTTPException, Request, Response
 from fastapi.responses import StreamingResponse
 from fastapi.staticfiles import StaticFiles
+from starlette.datastructures import UploadFile
+from pathlib import Path
 from pydantic import BaseModel
 
 from .models import Verdict, VerificationReport
+from .custom_rules import CustomVerificationReport, pipeline_status, verify_custom
 from .verification_service import (
     ROOT, CodeTooLarge, DomainMismatch, Preset, RequestedDomain, _load_presets,
     _load_variants, deno_ready, prepare_verification, run_verification,
@@ -124,27 +127,24 @@ def _event(name: str, data: Any) -> str:
     return f"event: {name}\ndata: {json.dumps(data, ensure_ascii=False, separators=(',', ':'))}\n\n"
 
 
-@app.post("/api/verify/stream")
-async def verify_stream(payload: VerifyRequest, request: Request) -> StreamingResponse:
-    preset = _prepare(payload, request)
-
+def stream_response(domain: str, operation: Callable[[Callable[[str], None]], Awaitable[tuple[VerificationReport, str]]],
+                    *, detailed: bool = False) -> StreamingResponse:
     async def events() -> AsyncIterator[str]:
-        if isinstance(preset, VerificationReport):
-            yield _event("complete", {"cache": "BYPASS", "report": preset.model_dump(mode="json")})
-            return
-        yield _event("ast_parse", {"domain": preset.domain})
+        yield _event("ast_parse", {"domain": domain, "status": "running"} if detailed else {"domain": domain})
+        last_stage = "ast_parse"
         queue: asyncio.Queue[str] = asyncio.Queue()
         loop = asyncio.get_running_loop()
 
         def progress(stage: str) -> None:
             loop.call_soon_threadsafe(queue.put_nowait, stage)
 
-        task = asyncio.create_task(_get_report(request, payload, preset, progress))
+        task = asyncio.create_task(operation(progress))
         next_stage: asyncio.Task[str] | None = None
         try:
             while True:
                 while not queue.empty():
-                    yield _event(queue.get_nowait(), {"status": "started"})
+                    last_stage = queue.get_nowait()
+                    yield _event(last_stage, {"status": "running" if detailed else "started"})
                 if task.done():
                     break
                 next_stage = asyncio.create_task(queue.get())
@@ -153,13 +153,28 @@ async def verify_stream(payload: VerifyRequest, request: Request) -> StreamingRe
                     return_when=asyncio.FIRST_COMPLETED,
                 )
                 if next_stage in done:
-                    yield _event(next_stage.result(), {"status": "started"})
+                    last_stage = next_stage.result()
+                    yield _event(last_stage, {"status": "running" if detailed else "started"})
                 else:
                     next_stage.cancel()
                     await asyncio.gather(next_stage, return_exceptions=True)
                     if not done:
                         yield ": ping\n\n"
-            result, cache_status = await task
+            try:
+                result, cache_status = await task
+            except Exception:
+                if not detailed:
+                    raise
+                reason = "Verification could not complete. Please try again."
+                result = CustomVerificationReport(
+                    verdict=Verdict.INCONCLUSIVE_SOLVER_UNKNOWN, reason=reason,
+                    fix_unavailable_reason=reason,
+                    pipeline=pipeline_status(Verdict.INCONCLUSIVE_SOLVER_UNKNOWN, last_stage),
+                )
+                cache_status = "BYPASS"
+            if detailed and isinstance(result, CustomVerificationReport):
+                for stage, status in result.pipeline.items():
+                    yield _event("stage_status", {"stage": stage, "status": status})
             yield _event("complete", {"cache": cache_status, "report": result.model_dump(mode="json")})
         finally:
             if next_stage is not None and not next_stage.done():
@@ -171,6 +186,75 @@ async def verify_stream(payload: VerifyRequest, request: Request) -> StreamingRe
 
     return StreamingResponse(events(), media_type="text/event-stream",
                              headers={"X-Accel-Buffering": "no", "Cache-Control": "no-cache"})
+
+
+
+@app.post("/api/verify/stream")
+async def verify_stream(payload: VerifyRequest, request: Request) -> StreamingResponse:
+    preset = _prepare(payload, request)
+    if isinstance(preset, VerificationReport):
+        async def bypass() -> AsyncIterator[str]:
+            yield _event("complete", {"cache": "BYPASS", "report": preset.model_dump(mode="json")})
+        return StreamingResponse(bypass(), media_type="text/event-stream",
+                                 headers={"X-Accel-Buffering": "no", "Cache-Control": "no-cache"})
+    async def operation(progress: Callable[[str], None]) -> tuple[VerificationReport, str]:
+        return await _get_report(request, payload, preset, progress)
+    return stream_response(preset.domain, operation)
+
+
+CUSTOM_MAX_BYTES = 50 * 1024
+
+
+class CustomRequest(BaseModel):
+    code: str
+    invariant: str = ""
+    language: str = "typescript"
+
+
+@app.post("/api/verify/custom")
+async def verify_custom_endpoint(request: Request) -> Response:
+    content_type = request.headers.get("content-type", "").lower()
+    if content_type.startswith("multipart/form-data"):
+        async with request.form() as form:
+            upload = form.get("file")
+            if not isinstance(upload, UploadFile):
+                raise HTTPException(400, "Select a TypeScript file.")
+            if not upload.filename or Path(upload.filename).suffix.lower() != ".ts":
+                raise HTTPException(400, "Only .ts files are supported.")
+            data = await upload.read(CUSTOM_MAX_BYTES + 1)
+            if len(data) > CUSTOM_MAX_BYTES:
+                raise HTTPException(413, "File exceeds 50 KiB.")
+            try:
+                code = data.decode("utf-8-sig")
+            except UnicodeDecodeError as exc:
+                raise HTTPException(400, "File must be UTF-8 text.") from exc
+            invariant = form.get("invariant", "")
+            language = form.get("language", "typescript")
+            if not isinstance(invariant, str) or not isinstance(language, str):
+                raise HTTPException(422, "Invariant and language must be text.")
+            payload = CustomRequest(code=code, invariant=invariant, language=language)
+    else:
+        try:
+            payload = CustomRequest.model_validate(await request.json())
+        except (ValueError, TypeError) as exc:
+            raise HTTPException(422, "Expected code, invariant and language.") from exc
+    if payload.language.lower() not in {"typescript", "ts"}:
+        raise HTTPException(400, "Only TypeScript is supported.")
+    if len(payload.code.encode("utf-8")) > CUSTOM_MAX_BYTES:
+        raise HTTPException(413, "Code exceeds 50 KiB.")
+    if not payload.code.strip():
+        raise HTTPException(422, "Code is required.")
+
+    async def operation(progress: Callable[[str], None] | None) -> tuple[VerificationReport, str]:
+        async with request.app.state.slots:
+            report = await asyncio.to_thread(verify_custom, payload.code, payload.invariant, progress=progress)
+        return report, "MISS"
+
+    if "text/event-stream" in request.headers.get("accept", ""):
+        return stream_response("custom", operation, detailed=True)
+    report, _ = await operation(None)
+    from fastapi.responses import JSONResponse
+    return JSONResponse(report.model_dump(mode="json"))
 
 
 # Serve the built demo from the API origin when a frontend build is available.

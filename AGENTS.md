@@ -30,3 +30,11 @@ Reserve `apps/web/` and `services/mcp_server/` for later milestones. Record evid
 ## 4. Testing and Evidence
 
 Run `pytest -v` before committing. Record exact output and relevant findings in the daily ledger. Keep the independent validation suite separate from development examples and leave it unexamined until its evaluation milestone.
+
+
+## Day 8 progress
+
+- Added a custom TypeScript workspace with file selection, editable invariants, and streamed verification results.
+- Custom rules use bounded boolean expressions over `input`, `result`, and `accepted`. Rules apply to accepted results.
+- The custom API supports JSON and multipart TypeScript files. Other languages remain unsupported.
+- Simple proposed guards are returned only after bounded re-verification and concrete checks.
