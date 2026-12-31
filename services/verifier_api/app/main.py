@@ -16,6 +16,7 @@ from typing import Any, AsyncIterator, Callable, Literal
 
 from fastapi import FastAPI, HTTPException, Request, Response
 from fastapi.responses import StreamingResponse
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 from tree_sitter import Language, Node, Parser
 import tree_sitter_typescript
@@ -285,3 +286,9 @@ async def verify_stream(payload: VerifyRequest, request: Request) -> StreamingRe
 
     return StreamingResponse(events(), media_type="text/event-stream",
                              headers={"X-Accel-Buffering": "no", "Cache-Control": "no-cache"})
+
+
+# Serve the built demo from the API origin when a frontend build is available.
+web_dist = ROOT / "apps" / "web" / "dist"
+if web_dist.is_dir():
+    app.mount("/", StaticFiles(directory=web_dist, html=True), name="web")
