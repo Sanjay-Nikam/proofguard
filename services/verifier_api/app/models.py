@@ -32,6 +32,7 @@ class Metrics(BaseModel):
 
 class VerificationReport(BaseModel):
     verdict: Verdict
+    reason: str | None = None
     counterexample: Counterexample | None = None
     patch: VerifiedPatch | None = None
     metrics: Metrics = Field(default_factory=Metrics)

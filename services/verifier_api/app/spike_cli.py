@@ -1,4 +1,4 @@
-"""Run the bounded finance example and report concrete evidence."""
+"""Run a bounded business-logic example and report concrete evidence."""
 
 from __future__ import annotations
 
@@ -7,7 +7,7 @@ import difflib
 import json
 from pathlib import Path
 import time
-from typing import Any
+from typing import Any, Callable
 
 from .finance_ir import UnsupportedSyntax, insert_positive_amount_guard
 from .finance_probe import ConcreteExecutionError, run_finance_cases
@@ -62,7 +62,8 @@ def _vitest(inputs: dict[str, Any], filename: str) -> str:
     )
 
 
-def verify_finance(source: str, filename: str = "finance_01_negative_transfer.ts") -> VerificationReport:
+def verify_finance(source: str, filename: str = "finance_01_negative_transfer.ts", *,
+                   progress: Callable[[str], None] | None = None) -> VerificationReport:
     start = time.perf_counter()
 
     def report(verdict: Verdict, **fields: Any) -> VerificationReport:
@@ -75,17 +76,22 @@ def verify_finance(source: str, filename: str = "finance_01_negative_transfer.ts
                 "Nonzero amounts have magnitude at least 1e-6.",
                 "Z3 models exact real arithmetic, not JavaScript IEEE-754 rounding.",
                 "Concrete checks use Deno on the counterexample and two positive examples.",
-            ], **fields,
+            ] if verdict in {Verdict.COUNTEREXAMPLE_PROVEN, Verdict.VERIFIED_BOUNDED} else [],
+            **fields,
         )
 
+    if progress:
+        progress("z3_solve")
     result = solve_finance(source)
     status = result["status"]
     if status == "UNSUPPORTED":
-        return report(Verdict.UNSUPPORTED_CONSTRUCT)
+        return report(Verdict.UNSUPPORTED_CONSTRUCT, reason=result.get("reason"))
     if status not in {"SAT_BUG", "UNSAT_SAFE"}:
-        return report(Verdict.INCONCLUSIVE_SOLVER_UNKNOWN)
+        return report(Verdict.INCONCLUSIVE_SOLVER_UNKNOWN, reason=result.get("reason"))
 
     try:
+        if progress:
+            progress("deno_confirm")
         if status == "UNSAT_SAFE":
             count = _confirmed_witnesses(source, result["witnesses"])
             if count < 2:
@@ -101,6 +107,8 @@ def verify_finance(source: str, filename: str = "finance_01_negative_transfer.ts
         )
         patch = None
         generated_test = None
+        if progress:
+            progress("patch_verify")
         patched_source = insert_positive_amount_guard(source)
         recheck = solve_finance(patched_source)
         if recheck["status"] == "UNSAT_SAFE":
@@ -122,19 +130,39 @@ def verify_finance(source: str, filename: str = "finance_01_negative_transfer.ts
                       patch=patch, generated_vitest=generated_test,
                       metrics=Metrics(solver_status="SAT_BUG",
                                       liveness_witnesses=patch.liveness_witnesses_passed if patch else 0))
-    except (ConcreteExecutionError, UnsupportedSyntax):
-        return report(Verdict.INCONCLUSIVE_SOLVER_UNKNOWN)
+    except (ConcreteExecutionError, UnsupportedSyntax) as exc:
+        return report(Verdict.INCONCLUSIVE_SOLVER_UNKNOWN, reason=str(exc))
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("source", type=Path)
+    parser.add_argument("--domain", choices=("finance", "subscription", "order_state"))
     args = parser.parse_args()
     try:
         source = args.source.read_text(encoding="utf-8")
     except OSError as exc:
         parser.error(str(exc))
-    result = verify_finance(source, args.source.name)
+    from .order_verifier import parse_order, verify_order
+    from .quota_verifier import parse_quota, verify_quota
+
+    domain = args.domain
+    if domain is None:
+        for candidate, parse in (("subscription", parse_quota), ("order_state", parse_order)):
+            try:
+                parse(source)
+            except UnsupportedSyntax:
+                continue
+            domain = candidate
+            break
+        else:
+            domain = "finance"
+    if domain == "subscription":
+        result = verify_quota(source, args.source.name)
+    elif domain == "order_state":
+        result = verify_order(source, args.source.name)
+    else:
+        result = verify_finance(source, args.source.name)
     print(result.model_dump_json(indent=2))
     return 0 if result.verdict in {Verdict.COUNTEREXAMPLE_PROVEN, Verdict.VERIFIED_BOUNDED} else 2
 

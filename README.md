@@ -1,20 +1,10 @@
 # ProofGuard
 
-ProofGuard models bounded TypeScript business arithmetic and checks the model with Z3 and concrete Deno examples. The current implementation supports a small subset of positional `transferFunds` functions with numeric parameters, arithmetic expressions, conditionals, and object returns.
+ProofGuard checks bounded business-logic examples using Z3 and concrete Deno execution. It supports specific function shapes for finance transfers, subscription quotas and expiration, and order transitions.
 
-## Run the finance example
+## Setup
 
-From the repository root in PowerShell
-
-```powershell
-.\.venv\Scripts\python.exe -m services.verifier_api.app.spike_cli benchmarks/dev/finance_01_negative_transfer.ts
-```
-
-The report includes the concrete counterexample, proposed positive-amount guard, bounded recheck, reference examples, and a Vitest test string. The command prints the proposed source without modifying the benchmark.
-
-## Setup and tests
-
-Install Python 3.11 or later and Deno, then run
+Install Python 3.11 or later and Deno. From the repository root in PowerShell, run
 
 ```powershell
 python -m venv .venv
@@ -22,10 +12,40 @@ python -m venv .venv
 .\.venv\Scripts\pytest.exe -v
 ```
 
-## Model limits
+## Examples
 
-Balances range from 0 to 1e9 and amounts from -1e9 to 1e9. Nonzero amounts have magnitude at least 1e-6. Z3 uses exact real arithmetic, which does not model JavaScript IEEE-754 rounding. The bounded verdict applies to that mathematical model, with concrete confirmation of the selected examples.
+```powershell
+.\.venv\Scripts\python.exe -m services.verifier_api.app.spike_cli benchmarks/dev/finance_01_negative_transfer.ts
+.\.venv\Scripts\python.exe -m services.verifier_api.app.spike_cli benchmarks/dev/subscription_01_expired_plan.ts
+.\.venv\Scripts\python.exe -m services.verifier_api.app.spike_cli benchmarks/dev/order_01_cancelled_to_refunded.ts
+```
 
-The Deno probe runs local modeled examples as ordinary tests. It is not a hardened runner for arbitrary TypeScript. The standalone tagged JSON codec supports special numeric values and undefined values. A general-purpose purity gate and hardened execution harness remain unimplemented.
+The CLI detects the supported function shape. An optional `--domain finance|subscription|order_state` selects a checker explicitly. Reports include proposed source and a Vitest string when a bounded recheck and two concrete positive examples pass. The command does not modify the example.
 
-See `EVIDENCE_PACK/daily_ledger.md` for the recorded test results.
+## Limits
+
+The checkers model a small subset of TypeScript expressions and conditionals. They do not implement a generic SSA compiler. Subscription checks cover integer quotas, plan tiers, and expiration days. Workspace matching is outside the implemented model.
+
+Finance uses exact real arithmetic in Z3 and does not model JavaScript floating-point rounding. Quota and day values are bounded integers. Deno checks ordinary local examples; the runner is not a hardened sandbox.
+
+The independent validation cases in `benchmarks/validation/` received syntax checks only. Do not tune against them before the designated evaluation milestone.
+
+See `EVIDENCE_PACK/daily_ledger.md` for recorded results.
+
+
+## HTTP backend
+
+Run the API from the repository root
+
+```powershell
+.\.venv\Scripts\python.exe -m uvicorn services.verifier_api.app.main:app --host 127.0.0.1 --port 8000
+```
+
+- `GET /api/health` reports the available domains and Deno readiness.
+- `GET /api/presets` returns the three bundled examples and their source.
+- `POST /api/verify` accepts `code` and an optional `domain`. Successful reports include an `X-Cache` header.
+- `POST /api/verify/stream` returns server-sent events for parsing, solving, concrete confirmation, patch verification, and completion. Cache hits and shared in-flight requests use their own events.
+
+The API accepts the bundled examples and a small set of known business-rule edits, including their corrected variants. Formatting and comments may differ. It runs the matching local example and returns its proposed source in the bundled formatting. Other snippets receive an `UNSUPPORTED_CONSTRUCT` report.
+
+Boundary checks are unavailable. Setting `include_fuzzer` or `include_edge_checks` to true returns HTTP 501. The API limits concurrent verification jobs to two, rejects code over 15 KiB, and caches successful reports in memory.

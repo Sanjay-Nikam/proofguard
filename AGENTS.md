@@ -7,7 +7,7 @@
 ### Target business logic domains
 
 1. **Accounting & Pricing Math** — Balance conservation, positive transfer amounts, non-negative balances, and discount bounds.
-2. **Subscription & Quota Eligibility** — Plan tier rules, workspace matching, usage limits, and plan expiration dates.
+2. **Subscription & Quota Eligibility** — Plan tier rules, seat and usage limits, and plan expiration dates. Workspace matching is outside the project scope.
 3. **Order Lifecycle Transitions** — Immutable terminal states and valid state progression.
 
 ## 2. Stack and Structure
